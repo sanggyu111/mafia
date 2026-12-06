@@ -1,0 +1,95 @@
+:root {
+  --bg: #0e1020;
+  --surface: #191c33;
+  --surface-2: #252a4d;
+  --border: #30365f;
+  --text: #eef0fa;
+  --muted: #9aa1c2;
+  --primary: #8b9aff;
+  --primary-text: #0b0d1c;
+  --danger: #ff6b70;
+  --good: #45d08f;
+  --warn: #ffb648;
+  --night: #8b9aff;
+  /* 밤 2차 선택에 켜지는 불빛 */
+  --light-blue: #3d63ff;
+  --light-white: #f4f6ff;
+
+  --sans: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+
+  font: 17px/1.5 var(--sans);
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 페이지 자체는 스크롤·확대·당겨서 새로고침이 되지 않게 고정한다.
+   길어지는 내용은 화면 가운데 영역(.screen-body) 안에서만 스크롤한다. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* 세로로 미는 것만 허용해 두 손가락 확대와 두 번 탭 확대를 막는다 */
+  touch-action: pan-y;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  /* 길게 눌러도 글자 선택이나 메뉴가 뜨지 않게 한다 */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  /* 두 번 탭해서 확대되는 것을 막는다 */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--warn);
+  outline-offset: 2px;
+}
