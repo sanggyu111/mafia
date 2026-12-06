@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ROLE_LABEL } from "../game/labels";
-import type { PublicPlayer } from "../game/view";
+import { ROLE_LABEL } from "../labels";
+import type { PublicPlayer } from "@mafia/shared/view";
 
 type PlayerListProps = {
   players: PublicPlayer[];

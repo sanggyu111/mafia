@@ -1,4 +1,4 @@
-import type { Role, Team } from "./types";
+import type { Role, Team } from "@mafia/shared/types";
 
 export const ROLE_LABEL: Record<Role, string> = {
   mafia: "마피아",

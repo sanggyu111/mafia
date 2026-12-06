@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import type { GameApi } from "./api/gameApi";
 import { mockRoom } from "./api/mockRoom";
 import MockBar from "./components/MockBar";
-import type { Phase } from "./game/types";
+import type { Phase } from "@mafia/shared/types";
 import DefenseScreen from "./screens/DefenseScreen";
 import DiscussionScreen from "./screens/DiscussionScreen";
 import ExecutionScreen from "./screens/ExecutionScreen";

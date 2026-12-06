@@ -2,7 +2,7 @@ import { useState } from "react";
 import HoldToReveal from "../components/HoldToReveal";
 import Progress from "../components/Progress";
 import Screen from "../components/Screen";
-import { ROLE_GUIDE, ROLE_LABEL } from "../game/labels";
+import { ROLE_GUIDE, ROLE_LABEL } from "../labels";
 import { playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 

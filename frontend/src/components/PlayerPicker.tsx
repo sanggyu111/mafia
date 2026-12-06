@@ -1,4 +1,4 @@
-import type { PublicPlayer } from "../game/view";
+import type { PublicPlayer } from "@mafia/shared/view";
 
 type PlayerPickerProps = {
   players: PublicPlayer[];

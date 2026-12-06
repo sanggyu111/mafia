@@ -6,12 +6,14 @@
 
 ## 실행
 
+모든 명령은 저장소 맨 위(`mafia-game/`)에서 실행합니다.
+
 ```bash
-npm install
+npm install      # frontend와 shared를 함께 설치하고 서로 연결합니다
 npm run dev      # 개발 서버. 폰에서 보려면: npm run dev -- --host
-npm test         # 규칙 테스트
+npm test         # shared(규칙)와 frontend 테스트
 npm run lint     # 코드 검사
-npm run build    # 타입 검사 + 배포용 빌드 (dist/)
+npm run build    # 타입 검사 + 배포용 빌드 (frontend/dist/)
 ```
 
 ## 목업 사용법
@@ -104,29 +106,36 @@ npm run build    # 타입 검사 + 배포용 빌드 (dist/)
 | 화면 | React 19 + Vite | 버튼과 목록 위주의 화면이라 게임 엔진이 필요 없습니다. 빌드 결과가 정적 파일이라 GitHub Pages에 그대로 올라갑니다. |
 | 스타일 | 일반 CSS | 화면 수가 적어 별도 도구 없이 충분합니다. |
 | 테스트 | Vitest | Vite 설정을 그대로 씁니다. |
-| 배포 | GitHub Pages | `vite.config.ts`의 `base: './'`로 어떤 레포 이름에서도 동작합니다. |
+| 배포 | GitHub Pages | `frontend/vite.config.ts`의 `base: './'`로 어떤 레포 이름에서도 동작합니다. |
 | 백엔드 | Supabase (아직 연결 전) | 아래 계획 참고 |
 
 ## 코드 구조
 
+저장소는 npm workspaces로 묶인 세 폴더로 나뉩니다.
+
 ```
-src/
-  game/        게임 규칙. 화면과 서버 어디서든 쓸 수 있는 순수 함수만 둡니다.
+shared/        게임 규칙 (@mafia/shared). 화면과 서버가 함께 쓰는 순수 함수만 둡니다.
+  src/
     types.ts     상태와 직업 타입
     rules.ts     직업 구성, 승리 조건, 투표 판정
     engine.ts    상태 전환 (시작, 밤 행동, 투표, 처형 …)
     view.ts      한 플레이어가 볼 수 있는 정보만 추려 낸 화면용 데이터
+frontend/      폰 브라우저에서 도는 화면 (React + Vite). GitHub Pages에 올라갑니다.
+  src/
     labels.ts    화면에 쓰는 글자
-  api/
-    gameApi.ts       화면이 쓰는 유일한 창구 (인터페이스)
-    mockGameApi.ts   목업 구현. 브라우저 안에서 방 하나와 봇을 흉내 냅니다.
-    mockRoom.ts      앱이 쓰는 목업 방
-  mocks/       가짜 친구 목록
-  screens/     게임 단계별 화면
-  components/  여러 화면이 함께 쓰는 부품
+    api/
+      gameApi.ts       화면이 쓰는 유일한 창구 (인터페이스)
+      mockGameApi.ts   목업 구현. 브라우저 안에서 방 하나와 봇을 흉내 냅니다.
+      mockRoom.ts      앱이 쓰는 목업 방
+    mocks/       가짜 친구 목록
+    screens/     게임 단계별 화면
+    components/  여러 화면이 함께 쓰는 부품
+backend/       Supabase 쪽 코드 (아직 비어 있음)
 ```
 
-화면은 `GameApi`만 부릅니다. Supabase를 붙일 때는 `GameApi`를 구현한 파일 하나를 새로 만들어 바꿔 끼우면 되고, 화면 코드는 그대로 둡니다.
+- 프론트는 규칙을 `import { … } from "@mafia/shared/engine"`처럼 가져옵니다.
+- `shared/`는 브라우저 기능(DOM) 없이 타입 검사합니다. 규칙 코드가 서버에서도 그대로 돌게 하기 위해서입니다.
+- 화면은 `GameApi`만 부릅니다. Supabase를 붙일 때는 `GameApi`를 구현한 파일 하나를 새로 만들어 바꿔 끼우면 되고, 화면 코드는 그대로 둡니다.
 
 ## Supabase 연결 계획
 
@@ -138,7 +147,7 @@ src/
 |---|---|---|
 | 로그인 | Supabase Auth 익명 로그인 | 회원가입 없이 닉네임만으로 입장. 폰이 잠겼다 돌아와도 같은 사람으로 인식합니다. |
 | DB | Postgres | 아래 표 3개 |
-| 게임 로직 | Edge Function (TypeScript) | `src/game/`의 규칙 코드를 그대로 가져다 실행합니다. |
+| 게임 로직 | Edge Function (TypeScript) | `shared/`의 규칙 코드를 그대로 가져다 실행합니다. |
 | 실시간 | Realtime (Postgres Changes) | 내 화면 데이터가 바뀌면 폰으로 바로 알려 줍니다. |
 | 호출 | `@supabase/supabase-js` | 별도 REST 서버 없이 브라우저에서 SDK로 호출합니다. |
 

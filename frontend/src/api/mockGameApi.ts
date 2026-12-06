@@ -1,7 +1,7 @@
-import * as engine from "../game/engine";
-import type { GameState, Rng } from "../game/types";
-import { toPlayerView } from "../game/view";
-import type { PlayerView } from "../game/view";
+import * as engine from "@mafia/shared/engine";
+import type { GameState, Rng } from "@mafia/shared/types";
+import { toPlayerView } from "@mafia/shared/view";
+import type { PlayerView } from "@mafia/shared/view";
 import { INITIAL_FRIEND_COUNT, mockFriends, mockHost } from "../mocks/players";
 import type { GameApi } from "./gameApi";
 

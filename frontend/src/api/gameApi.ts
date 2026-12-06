@@ -1,5 +1,5 @@
-import type { Settings } from "../game/types";
-import type { PlayerView } from "../game/view";
+import type { Settings } from "@mafia/shared/types";
+import type { PlayerView } from "@mafia/shared/view";
 
 // 화면이 쓰는 유일한 창구. 지금은 목업 구현을 쓰고, 나중에 Supabase 구현으로 바꿔 끼운다.
 export type GameApi = {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { isPickStep } from "../game/rules";
-import type { NightStep } from "../game/types";
+import { isPickStep } from "@mafia/shared/rules";
+import type { NightStep } from "@mafia/shared/types";
 
 const STEPS: NightStep[] = ["think1", "pick1", "think2", "pick2"];
 

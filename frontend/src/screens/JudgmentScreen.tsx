@@ -1,6 +1,6 @@
 import Progress from "../components/Progress";
 import Screen from "../components/Screen";
-import { particle } from "../game/labels";
+import { particle } from "../labels";
 import { playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 

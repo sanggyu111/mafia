@@ -1,10 +1,10 @@
 import HoldToReveal from "../components/HoldToReveal";
 import { NightSeconds, NightSteps } from "../components/NightTimer";
 import Screen from "../components/Screen";
-import { NIGHT_PROMPT, ROLE_LABEL } from "../game/labels";
-import { isPickStep } from "../game/rules";
-import type { NightStep, Role } from "../game/types";
-import type { PlayerView } from "../game/view";
+import { NIGHT_PROMPT, ROLE_LABEL } from "../labels";
+import { isPickStep } from "@mafia/shared/rules";
+import type { NightStep, Role } from "@mafia/shared/types";
+import type { PlayerView } from "@mafia/shared/view";
 import { playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 

@@ -2,7 +2,7 @@ import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
 import Stepper from "../components/Stepper";
 import Toggle from "../components/Toggle";
-import { MAX_PLAYERS, MIN_PLAYERS, maxMafiaCount } from "../game/rules";
+import { MAX_PLAYERS, MIN_PLAYERS, maxMafiaCount } from "@mafia/shared/rules";
 import type { GameScreenProps } from "./types";
 
 function LobbyScreen({ view, api }: GameScreenProps) {

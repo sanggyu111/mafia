@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { mockRoom } from "../api/mockRoom";
-import { ROLE_LABEL } from "../game/labels";
-import type { Phase } from "../game/types";
+import { ROLE_LABEL } from "../labels";
+import type { Phase } from "@mafia/shared/types";
 
 // 방장이 눌러야 넘어가는 단계
 const HOST_PHASES: Phase[] = ["morning", "discussion", "defense", "execution", "gameOver"];

@@ -1,5 +1,5 @@
-import { ROLE_LABEL, particle } from "../game/labels";
-import type { PlayerView } from "../game/view";
+import { ROLE_LABEL, particle } from "../labels";
+import type { PlayerView } from "@mafia/shared/view";
 
 export function playerName(view: PlayerView, playerId: string | null): string {
   return view.players.find((player) => player.id === playerId)?.name ?? "?";

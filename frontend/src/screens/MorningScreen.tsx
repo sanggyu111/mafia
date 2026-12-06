@@ -1,7 +1,7 @@
 import NightReport from "../components/NightReport";
 import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
-import { ROLE_LABEL, particle } from "../game/labels";
+import { ROLE_LABEL, particle } from "../labels";
 import type { GameScreenProps } from "./types";
 
 function MorningScreen({ view, api }: GameScreenProps) {

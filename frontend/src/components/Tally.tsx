@@ -1,4 +1,4 @@
-import type { PlayerView } from "../game/view";
+import type { PlayerView } from "@mafia/shared/view";
 
 type TallyProps = {
   view: PlayerView;

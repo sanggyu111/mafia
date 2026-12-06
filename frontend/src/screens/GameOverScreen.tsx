@@ -1,6 +1,6 @@
 import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
-import { TEAM_LABEL, particle } from "../game/labels";
+import { TEAM_LABEL, particle } from "../labels";
 import { describeExecution, playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 
