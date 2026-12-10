@@ -7,13 +7,13 @@ import { particle } from "../labels";
 import { playerName } from "../screens/helpers";
 
 // 알림이 떠 있는 시간. 밤은 생각 시간을 덜 잡아먹도록 짧게 둔다.
-const SHOW_MS = 1500;
+export const SHOW_MS = 1500;
 // 밤·아침에는 달이나 해가 날아오는 연출이 있어 더 길다. 서버도 밤 생각 시간을 이만큼 늦게 시작한다 (NIGHT_INTRO_MS).
-const TRAVEL_MS = NIGHT_INTRO_MS;
+export const TRAVEL_MS = NIGHT_INTRO_MS;
 
 type Banner = {
   key: string;
-  tone: "night" | "dawn" | "day" | "alert" | "end";
+  tone: "night" | "dawn" | "day" | "alert";
   // 오른쪽에서 날아와 가운데 머물다 왼쪽으로 사라지는 달·해 (밤과 아침만)
   traveler?: "moon" | "sun";
   icon: ReactNode;
@@ -70,11 +70,6 @@ const ICONS = {
     <svg viewBox="0 0 48 48">
       <path d="M18 8l12 12M12 14l12 12M15 11l12 12M24 26l14 14" />
       <path d="M8 42h18" />
-    </svg>
-  ),
-  flag: (
-    <svg viewBox="0 0 48 48">
-      <path d="M12 42V6M12 8h24l-6 8 6 8H12" />
     </svg>
   ),
   door: (
@@ -142,7 +137,10 @@ function bannerFor(view: PlayerView, key: string): Banner | null {
     case "execution":
       return { key, tone: "alert", icon: ICONS.gavel, title: "투표 결과" };
     case "gameOver":
-      return { key, tone: "end", icon: ICONS.flag, title: "게임 끝" };
+      // 끝났다는 것은 GameOverScreen이 마지막 결과 → 암전 → 승리 알림으로 알린다.
+      // 여기서는 마지막 결과에 맞는 알림(아침 또는 투표 결과)만 띄워, 승리 팀을 미리 드러내지 않는다.
+      if (view.lastExecution) return bannerFor({ ...view, phase: "execution" }, key);
+      return view.lastNight?.killedId ? bannerFor({ ...view, phase: "morning" }, key) : null;
   }
 }
 

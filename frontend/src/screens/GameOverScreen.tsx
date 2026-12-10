@@ -1,20 +1,87 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { PlayerView } from "@mafia/shared/view";
+import ExecutionOutcome from "../components/ExecutionOutcome";
 import GameRecordView from "../components/GameRecordView";
+import NightOutcome from "../components/NightOutcome";
+import { SHOW_MS, TRAVEL_MS } from "../components/PhaseBanner";
 import PlayerList from "../components/PlayerList";
 import RecordDialog from "../components/RecordDialog";
 import Screen from "../components/Screen";
 import VictoryOutcome from "../components/VictoryOutcome";
 import VoteLog from "../components/VoteLog";
-import { TEAM_LABEL, particle } from "../labels";
+import { ROLE_LABEL, TEAM_LABEL, particle } from "../labels";
 import { describeExecution, playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 
+// 게임이 끝나면 마지막 결과(밤에 죽은 사람이나 처형) → 암전 → 승리 알림 → 결과 화면 순서로 보여 준다
+type Stage = "event" | "blackout" | "announce" | "result";
+
+// 마지막 결과를 읽는 시간. 그 앞에 뜨는 단계 알림(아침의 해, 투표 결과)이 사라진 뒤부터 센다.
+const EVENT_MS = 3500;
+// 화면이 어두워진 뒤 승리 알림이 뜨기까지의 시간
+const BLACKOUT_MS = 1500;
+
+// 처형으로 끝났으면 처형 결과, 밤에 끝났으면 죽은 사람. 처형 결과는 밤이 시작될 때 지워지므로 남아 있으면 낮에 끝난 것이다.
+function lastEvent(view: PlayerView) {
+  const execution = describeExecution(view);
+  if (execution) return { kind: "execution" as const, eyebrow: `${view.day}번째 낮 · 결과`, ...execution };
+  const killed = view.players.find((player) => player.id === view.lastNight?.killedId);
+  if (!killed) return null;
+  return {
+    kind: "night" as const,
+    eyebrow: `${view.day}번째 아침`,
+    title: `${particle(killed.name, "이", "가")} 죽었습니다`,
+    subtitle: killed.role
+      ? `직업은 ${particle(ROLE_LABEL[killed.role], "이었습니다", "였습니다")}.`
+      : "지난밤 마피아에게 당했습니다.",
+  };
+}
+
 function GameOverScreen({ view, api }: GameScreenProps) {
   const [recordOpen, setRecordOpen] = useState(false);
+  const event = lastEvent(view);
+  const [stage, setStage] = useState<Stage>(event ? "event" : "blackout");
+  const eventMs = (event?.kind === "night" ? TRAVEL_MS : SHOW_MS) + EVENT_MS;
+
+  useEffect(() => {
+    if (stage !== "event" && stage !== "blackout") return;
+    const timer = setTimeout(
+      () => setStage(stage === "event" ? "blackout" : "announce"),
+      stage === "event" ? eventMs : BLACKOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [stage, eventMs]);
+
   if (!view.winner) return null;
 
+  if (stage !== "result") {
+    return (
+      <>
+        {event && (
+          <Screen eyebrow={event.eyebrow} title={event.title} subtitle={event.subtitle}>
+            {event.kind === "night" ? <NightOutcome view={view} /> : <ExecutionOutcome view={view} />}
+          </Screen>
+        )}
+        {stage !== "event" && (
+          <div className="ending" role="dialog" aria-modal="true" aria-label="게임 끝">
+            {stage === "announce" && (
+              <div className="ending-body">
+                <p className="ending-title" data-winner={view.winner}>
+                  {particle(TEAM_LABEL[view.winner], "이", "가")} 승리하였습니다
+                </p>
+                <button type="button" className="btn" autoFocus onClick={() => setStage("result")}>
+                  확인
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
+
   // 밤에 끝났으면 마지막 밤 결과를, 낮에 끝났으면 처형 결과를 알려 준다
-  const lastEvent = view.lastExecution
+  const lastEventText = view.lastExecution
     ? describeExecution(view)?.title
     : view.lastNight?.killedId
       ? `${particle(playerName(view, view.lastNight.killedId), "이", "가")} 죽었습니다`
@@ -25,7 +92,7 @@ function GameOverScreen({ view, api }: GameScreenProps) {
       <Screen
         eyebrow="게임 끝"
         title={`${TEAM_LABEL[view.winner]}의 승리`}
-        subtitle={lastEvent}
+        subtitle={lastEventText}
         actions={
           <>
             {view.record && (

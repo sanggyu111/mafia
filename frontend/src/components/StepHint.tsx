@@ -41,7 +41,8 @@ function hintFor(view: PlayerView): string {
     case "execution":
       return me.isHost ? "결과 확인 뒤 '밤으로 넘어가기'" : "투표 결과를 확인해요";
     case "gameOver":
-      return "모두의 직업이 공개됐어요";
+      // 끝나자마자는 마지막 결과를 먼저 보여 주므로(GameOverScreen), 승리 팀을 알리기 전까지 끝났다는 티를 내지 않는다
+      return view.lastExecution ? "투표 결과를 확인해요" : "지난밤 결과를 확인해요";
   }
 }
 
@@ -66,7 +67,9 @@ function StepHint({ view }: StepHintProps) {
     setLastPhase(view.phase);
     setVisible(false);
     const text = hintFor(view);
-    const traveled = view.phase === "night" || view.phase === "morning";
+    // 밤에 끝난 게임도 아침처럼 해가 떠오르는 알림이 먼저 뜬다 (PhaseBanner)
+    const traveled =
+      view.phase === "night" || view.phase === "morning" || (view.phase === "gameOver" && !view.lastExecution);
     const delay = phaseChanged ? (traveled ? AFTER_TRAVEL_MS : AFTER_BANNER_MS) : 0;
     setHint(text ? { key, text, delay } : null);
   }

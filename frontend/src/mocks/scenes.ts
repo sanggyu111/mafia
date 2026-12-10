@@ -101,9 +101,24 @@ export function sceneState(name: SceneName, me: { id: string; name: string }): G
         lastTally: tally({ [ids[2]]: [ids[0], ids[1], ids[4]], [ids[4]]: [ids[2], ids[3], ids[5]] }),
         lastExecution: { outcome: "tie", playerId: null, judgments: {} },
       };
+    // 시민 승리는 낮 처형으로, 마피아 승리는 밤에 죽어서 끝난 모습이다 (끝나기 직전 결과 → 암전 → 승리 알림)
     case "citizen":
-      return { ...kill(mafiaId), phase: "gameOver", winner: "citizen" };
-    case "mafia":
-      return { ...kill(victimId), phase: "gameOver", winner: "mafia" };
+      return {
+        ...kill(mafiaId),
+        phase: "gameOver",
+        winner: "citizen",
+        lastTally: tally({ [mafiaId]: [ids[0], ids[2], ids[3], ids[5]], [ids[0]]: [ids[1]] }),
+        lastExecution: { outcome: "executed", playerId: mafiaId, judgments: {} },
+      };
+    case "mafia": {
+      const lastNight = { killedId: victimId, saved: false, targetId: victimId, picks: { [mafiaId]: victimId } };
+      return {
+        ...kill(victimId),
+        phase: "gameOver",
+        winner: "mafia",
+        lastNight,
+        nightHistory: [firstNight, { ...lastNight, day: 2 }],
+      };
+    }
   }
 }

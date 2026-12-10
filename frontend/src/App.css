@@ -1496,7 +1496,65 @@
   }
 }
 
+/* 게임이 끝날 때 마지막 결과 위로 화면이 어두워졌다가 이긴 팀을 알린다 */
+.ending {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #000;
+  animation: ending-dark 1.2s ease-in both;
+}
+
+.ending-body {
+  display: grid;
+  justify-items: center;
+  gap: 40px;
+  text-align: center;
+  animation: ending-rise 0.9s ease-out both;
+}
+
+.ending-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(34px, 9vw, 64px);
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.ending-title[data-winner='mafia'] {
+  color: var(--danger);
+}
+
+.ending-title[data-winner='citizen'] {
+  color: var(--warn);
+}
+
+.ending-body .btn {
+  min-width: 200px;
+}
+
+@keyframes ending-dark {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ending-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ending,
+  .ending-body {
+    animation: none;
+  }
+
   .switch,
   .switch::after {
     transition: none;
