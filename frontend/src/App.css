@@ -63,6 +63,20 @@
   padding: 20px 16px 0;
 }
 
+/* 방 안에서는 화면 맨 위 한 줄을 "지금 · 할 일" 안내(StepHint) 전용 자리로 비워 둔다.
+   안내가 제목 위 작은 글자(예: "1번째 아침")나 버튼에 겹치지 않게, 화면 내용은 그 아래에서 시작한다.
+   화면 크기별 값은 아래 미디어 쿼리에서 바꾼다. */
+.app[data-time] {
+  --hint-top: 12px;
+  --hint-row: 26px;
+  --hint-gap: 10px;
+  --screen-x: 16px;
+}
+
+.app[data-time] .screen {
+  padding-top: calc(env(safe-area-inset-top) + var(--hint-top) + var(--hint-row) + var(--hint-gap));
+}
+
 .screen-head,
 .screen-pinned {
   flex: none;
@@ -346,6 +360,10 @@
 .screen:has(.night-grid) {
   gap: 10px;
   padding-top: 14px;
+}
+
+.app[data-time]:has(.night-grid) {
+  --hint-gap: 6px;
 }
 
 .screen:has(.night-grid) h1 {
@@ -1379,6 +1397,12 @@
     padding: 14px 12px 0;
   }
 
+  .app[data-time] {
+    --hint-top: 8px;
+    --hint-gap: 6px;
+    --screen-x: 12px;
+  }
+
   .btn {
     min-height: 52px;
     font-size: 17px;
@@ -1425,6 +1449,12 @@
     padding: 28px 32px 0;
   }
 
+  .app[data-time] {
+    --hint-top: 20px;
+    --hint-gap: 12px;
+    --screen-x: 32px;
+  }
+
   .lobby-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1461,6 +1491,11 @@
   .screen {
     gap: 8px;
     padding-top: 8px;
+  }
+
+  .app[data-time] {
+    --hint-top: 4px;
+    --hint-gap: 4px;
   }
 
   .screen-head h1 {
