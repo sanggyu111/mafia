@@ -1,15 +1,26 @@
+import { applyAction } from "@mafia/shared/actions";
 import * as engine from "@mafia/shared/engine";
+import { toGameRecord } from "@mafia/shared/record";
+import { ABSTAIN, MAX_PLAYERS, MIN_PLAYERS } from "@mafia/shared/rules";
 import type { GameState, Rng } from "@mafia/shared/types";
 import { toPlayerView } from "@mafia/shared/view";
 import type { PlayerView } from "@mafia/shared/view";
 import { INITIAL_FRIEND_COUNT, mockFriends, mockHost } from "../mocks/players";
+import { gameApiFrom } from "./actionApi";
 import type { GameApi } from "./gameApi";
+import { saveMockRecord } from "./mockRecords";
 
 // 저장하는 상태의 모양이 바뀌면 숫자를 올려 예전 저장분을 버린다
-const STORAGE_KEY = "mafia-mock-v2";
+export const ROOM_STORAGE_KEY = "mafia-mock-room-v4";
 
 type MockRoomOptions = {
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  // 저장된 상태가 없을 때 시작할 상태. 없으면 방장과 친구 5명이 있는 대기실이다.
+  initial?: () => MockSnapshot;
+  // 대기실에 봇 친구가 이만큼 한 명씩 들어온다
+  arrivals?: number;
+  // 내가 방에서 나간 뒤 부른다
+  onLeave?: () => void;
   rng?: Rng;
   now?: () => number;
   botDelayMs?: number;
@@ -33,9 +44,11 @@ export function createMockRoom(options: MockRoomOptions = {}) {
   const apis = new Map<string, GameApi>();
   let botTimer: ReturnType<typeof setTimeout> | undefined;
   let nightTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingArrivals = options.arrivals ?? 0;
   let snapshot = load() ?? initial();
 
   function initial(): MockSnapshot {
+    if (options.initial) return options.initial();
     let state = engine.createGame("MOCK", mockHost);
     for (const friend of mockFriends.slice(0, INITIAL_FRIEND_COUNT)) {
       state = engine.addPlayer(state, friend);
@@ -45,21 +58,29 @@ export function createMockRoom(options: MockRoomOptions = {}) {
 
   function load(): MockSnapshot | null {
     try {
-      const raw = storage?.getItem(STORAGE_KEY);
+      const raw = storage?.getItem(ROOM_STORAGE_KEY);
       return raw ? (JSON.parse(raw) as MockSnapshot) : null;
     } catch {
       return null;
     }
   }
 
-  function publish(next: MockSnapshot) {
-    snapshot = next;
-    views.clear();
+  function save() {
     try {
-      storage?.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      storage?.setItem(ROOM_STORAGE_KEY, JSON.stringify(snapshot));
     } catch {
       // 저장소를 쓸 수 없어도 게임은 계속한다
     }
+  }
+
+  function publish(next: MockSnapshot) {
+    if (snapshot.state.phase !== "gameOver" && next.state.phase === "gameOver") {
+      const record = toGameRecord(next.state);
+      if (record) saveMockRecord(record);
+    }
+    snapshot = next;
+    views.clear();
+    save();
     for (const listener of listeners) listener();
     scheduleBot();
     scheduleNight();
@@ -86,9 +107,26 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     return pickRandom(targets);
   }
 
+  // 대기실의 봇: 친구가 한 명씩 들어오고, 들어온 친구는 준비완료를 누르고,
+  // 방장이 봇이면 모두 준비되었을 때 시작한다.
+  function runLobbyBot() {
+    const { state, humanId } = snapshot;
+    if (pendingArrivals > 0) {
+      pendingArrivals -= 1;
+      if (nextFriend()) return addFriend();
+    }
+    const waiting = engine.notReadyIds(state);
+    const botId = waiting.find((id) => id !== humanId);
+    if (botId) return commit(engine.setReady(state, botId, true));
+    if (waiting.length === 0 && hostId() !== humanId && state.players.length >= MIN_PLAYERS) {
+      commit(engine.startGame(state, hostId(), rng));
+    }
+  }
+
   // 아직 행동하지 않은 봇 한 명을 행동시킨다. 한 번에 한 명씩이라 기다리는 화면이 자연스럽게 보인다.
   function runBot() {
     const { state, humanId } = snapshot;
+    if (state.phase === "lobby") return runLobbyBot();
     const done = engine.submittedActors(state);
     const botId = engine
       .requiredActors(state)
@@ -98,27 +136,23 @@ export function createMockRoom(options: MockRoomOptions = {}) {
       case "roleReveal":
         return commit(engine.confirmRole(state, botId, now(), rng));
       case "night":
-        return commit(engine.submitNightAction(state, botId, botNightPick(state, botId), now()));
-      case "vote":
         return commit(
-          engine.submitVote(
-            state,
-            botId,
-            pickRandom(state.voteCandidates.filter((id) => id !== botId)),
-            now(),
-          ),
+          engine.submitNightAction(state, botId, botNightPick(state, botId), now()),
         );
+      case "vote": {
+        // 기권이 허용되면 봇도 가끔 기권한다
+        const abstain = state.settings.allowAbstain && rng() < 0.15;
+        const target = abstain ? ABSTAIN : pickRandom(state.voteCandidates.filter((id) => id !== botId));
+        return commit(engine.submitVote(state, botId, target, now()));
+      }
       case "judgment":
         return commit(engine.submitJudgment(state, botId, rng() < 0.5));
     }
   }
 
-  // 밤에는 선택 시간이 짧으니 봇들이 그 안에 모두 누를 수 있게 간격을 줄인다
+  // 대기실은 사람이 들어오고 준비하는 모습이 보이도록 천천히 움직인다
   function botDelay(): number {
-    const { state } = snapshot;
-    if (state.phase !== "night") return botDelayMs;
-    const pickWindowMs = state.settings.nightPickSeconds * 600;
-    return Math.min(botDelayMs, Math.floor(pickWindowMs / state.players.length));
+    return snapshot.state.phase === "lobby" ? botDelayMs * 2 : botDelayMs;
   }
 
   function scheduleBot() {
@@ -126,7 +160,7 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     botTimer = setTimeout(runBot, botDelay());
   }
 
-  // 서버 대신 밤 시간을 잰다. 단계가 끝날 시각에 다음 단계로 넘긴다.
+  // 서버 대신 밤의 생각 시간을 잰다. 끝날 시각에 선택 단계로 넘긴다.
   function scheduleNight() {
     clearTimeout(nightTimer);
     const { state } = snapshot;
@@ -158,24 +192,23 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     return snapshot.state.players.find((player) => player.isHost)!.id;
   }
 
+  // 화면의 요청은 서버와 똑같이 applyAction()으로 처리한다
   function createApi(playerId: string): GameApi {
-    const run = async (change: (state: GameState) => GameState) => {
-      commit(change(snapshot.state));
-    };
-    return {
+    const api = gameApiFrom({
       subscribe,
       getView: () => getView(playerId),
-      updateSettings: (patch) => run((state) => engine.updateSettings(state, playerId, patch)),
-      kickPlayer: (targetId) => run((state) => engine.removePlayer(state, playerId, targetId)),
-      startGame: () => run((state) => engine.startGame(state, playerId, rng)),
-      confirmRole: () => run((state) => engine.confirmRole(state, playerId, now(), rng)),
-      submitNightAction: (targetId) =>
-        run((state) => engine.submitNightAction(state, playerId, targetId, now())),
-      advancePhase: () => run((state) => engine.advance(state, playerId, now(), rng)),
-      submitVote: (targetId) => run((state) => engine.submitVote(state, playerId, targetId, now())),
-      submitJudgment: (execute) =>
-        run((state) => engine.submitJudgment(state, playerId, execute)),
-      playAgain: () => run((state) => engine.resetToLobby(state, playerId)),
+      send: async (action) => {
+        const next = applyAction(snapshot.state, playerId, action, now(), rng);
+        if (next !== snapshot.state) commit(next);
+      },
+    });
+    return {
+      ...api,
+      // 나갈 수 있는 때인지만 규칙으로 확인하고, 방은 목업 서버가 통째로 정리한다
+      leaveRoom: async () => {
+        applyAction(snapshot.state, playerId, { type: "leaveRoom" }, now(), rng);
+        options.onLeave?.();
+      },
     };
   }
 
@@ -193,9 +226,13 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     publish({ ...snapshot, humanId: playerId });
   }
 
+  // 방에 더할 수 있는 다음 가짜 친구. 방이 꽉 찼거나 남은 친구가 없으면 undefined.
   function nextFriend() {
-    const joined = snapshot.state.players.map((player) => player.id);
-    return mockFriends.find((friend) => !joined.includes(friend.id));
+    const { players } = snapshot.state;
+    if (players.length >= MAX_PLAYERS) return undefined;
+    return mockFriends.find((friend) =>
+      players.every((player) => player.id !== friend.id && player.name !== friend.name),
+    );
   }
 
   function addFriend() {
@@ -213,14 +250,16 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     );
   }
 
-  // 밤의 남은 시간을 기다리지 않고 바로 다음 단계로 넘긴다
+  // 생각 시간이나 다른 사람의 선택을 기다리지 않고 바로 다음 단계로 넘긴다.
+  // 선택 단계는 모두 눌러야 넘어가므로, 아직 안 누른 사람은 무작위로 누른 것으로 친다.
   function skipNightStep() {
     const { state } = snapshot;
-    if (state.phase !== "night") return;
-    commit(engine.tickNight({ ...state, phaseEndsAt: now() }, now(), rng));
+    if (state.phase !== "night" || !state.night) return;
+    commit(engine.forceNightStep(state, now(), rng));
   }
 
   function reset() {
+    pendingArrivals = options.arrivals ?? 0;
     publish(initial());
   }
 
@@ -230,6 +269,8 @@ export function createMockRoom(options: MockRoomOptions = {}) {
     listeners.clear();
   }
 
+  // 방을 막 만든 직후에 새로고침해도 돌아올 수 있게 처음 상태도 저장해 둔다
+  save();
   scheduleBot();
   scheduleNight();
 

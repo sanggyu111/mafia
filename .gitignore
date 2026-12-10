@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 서버 함수용 shared 복사본 (npm run sync:shared가 만든다)
+backend/supabase/functions/_shared/game/
+
+*.tsbuildinfo

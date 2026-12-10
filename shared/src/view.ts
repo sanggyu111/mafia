@@ -4,9 +4,20 @@ import {
   nightTargets,
   requiredActors,
   submittedActors,
-} from "./engine";
-import { buildRoleDeck, countVotes, effectiveMafiaCount } from "./rules";
-import type { GameState, NightStep, Phase, Player, Role, Settings, Team } from "./types";
+} from "./engine.ts";
+import { toGameRecord } from "./record.ts";
+import type { GameRecord } from "./record.ts";
+import { ABSTAIN, buildRoleDeck, countVotes, effectiveMafiaCount } from "./rules.ts";
+import type {
+  GameState,
+  NightStep,
+  Phase,
+  Player,
+  Role,
+  Settings,
+  Team,
+  VoteLogEntry,
+} from "./types.ts";
 
 export type PublicPlayer = {
   id: string;
@@ -14,6 +25,8 @@ export type PublicPlayer = {
   isHost: boolean;
   alive: boolean;
   isMe: boolean;
+  // 대기실에서 준비완료를 눌렀는지. 방장은 항상 false다.
+  ready: boolean;
   // 모두에게 공개된 직업만 담는다 (게임이 끝났거나, 죽은 사람 직업 공개 설정일 때)
   role: Role | null;
 };
@@ -45,11 +58,17 @@ export type PlayerView = {
     targetIds: string[];
     myFirstPickId: string | null;
     mySecondPickId: string | null;
+    myArmedId: string | null;
     // 2차에 켜지는 하얀불. 파란불은 내 1차 선택이다.
     whiteLightId: string | null;
   };
   // 경찰 본인에게만 채워진다
   investigations: { day: number; targetId: string; isMafia: boolean }[];
+  // 내가 밤마다 누른 사람과 그 결과. 모든 직업이 같은 모양이라 옆에서 봐도 직업을 알 수 없다.
+  // marked의 뜻은 직업마다 다르다: 마피아·시민은 그 사람이 죽음, 의사는 공격을 막아 냄, 경찰은 마피아 맞음.
+  nightLog: { day: number; pickId: string; marked: boolean }[];
+  // 투표 내역 공개 설정일 때만 채워진다
+  voteLog: VoteLogEntry[] | null;
   lastNight: {
     killedId: string | null;
     saved: boolean;
@@ -65,7 +84,9 @@ export type PlayerView = {
   lastTally: {
     round: number;
     counts: Record<string, number>;
-    // 투표 내역 공개 설정일 때만 채워진다
+    // 기권한 사람 수
+    abstained: number;
+    // 투표 내역 공개 설정일 때만 채워진다 (기권은 대상 자리에 ABSTAIN)
     ballots: Record<string, string> | null;
   } | null;
   accusedId: string | null;
@@ -77,6 +98,7 @@ export type PlayerView = {
     no: number;
     judgments: Record<string, boolean> | null;
   } | null;
+  record: GameRecord | null;
 };
 
 function isRolePublic(state: GameState, target: Player): boolean {
@@ -92,6 +114,20 @@ function countRoles(roles: (Role | null)[]): Record<Role, number> {
   return counts;
 }
 
+function myNightLog(state: GameState, viewer: Player): PlayerView["nightLog"] {
+  return state.nightHistory.flatMap((night) => {
+    const pickId = night.picks[viewer.id];
+    if (!pickId) return [];
+    const marked =
+      viewer.role === "police"
+        ? state.players.some((player) => player.id === pickId && player.role === "mafia")
+        : viewer.role === "doctor"
+          ? night.saved && night.targetId === pickId
+          : night.killedId === pickId;
+    return [{ day: night.day, pickId, marked }];
+  });
+}
+
 export function toPlayerView(state: GameState, viewerId: string): PlayerView {
   const viewer = state.players.find((player) => player.id === viewerId);
   if (!viewer) throw new GameError("방에 없는 플레이어예요.");
@@ -102,6 +138,7 @@ export function toPlayerView(state: GameState, viewerId: string): PlayerView {
     isHost: player.isHost,
     alive: player.alive,
     isMe: player.id === viewerId,
+    ready: state.ready.includes(player.id),
     role: isRolePublic(state, player) ? player.role : null,
   }));
 
@@ -141,11 +178,14 @@ export function toPlayerView(state: GameState, viewerId: string): PlayerView {
       targetIds: night ? nightTargets(state, viewerId) : [],
       myFirstPickId: night?.firstPicks[viewerId] ?? null,
       mySecondPickId: night?.secondPicks[viewerId] ?? null,
+      myArmedId: night?.armed?.[viewerId] ?? null,
       whiteLightId: night?.whiteLights[viewerId] ?? null,
     },
     investigations: state.investigations
       .filter((record) => record.policeId === viewerId)
       .map((record) => ({ day: record.day, targetId: record.targetId, isMafia: record.isMafia })),
+    nightLog: myNightLog(state, viewer),
+    voteLog: openVote ? state.voteLog : null,
     lastNight: lastNight && {
       killedId: lastNight.killedId,
       saved: lastNight.saved,
@@ -160,6 +200,7 @@ export function toPlayerView(state: GameState, viewerId: string): PlayerView {
     lastTally: state.lastTally && {
       round: state.lastTally.round,
       counts: countVotes(state.lastTally.ballots),
+      abstained: Object.values(state.lastTally.ballots).filter((id) => id === ABSTAIN).length,
       ballots: openVote ? state.lastTally.ballots : null,
     },
     accusedId: state.accusedId,
@@ -171,5 +212,6 @@ export function toPlayerView(state: GameState, viewerId: string): PlayerView {
       no: answers.filter((execute) => !execute).length,
       judgments: openVote ? execution.judgments : null,
     },
+    record: toGameRecord(state),
   };
 }

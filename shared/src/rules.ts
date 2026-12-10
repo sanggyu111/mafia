@@ -1,4 +1,4 @@
-import type { NightStep, Player, Role, Rng, Settings, Team } from "./types";
+import type { NightStep, Player, Role, Rng, Settings, Team } from "./types.ts";
 
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 10;
@@ -57,9 +57,14 @@ export function checkWinner(players: Player[]): Team | null {
   return null;
 }
 
+// 기권표. 투표 대상 자리에 이 값을 넣고, 누구의 득표에도 세지 않는다.
+export const ABSTAIN = "abstain";
+
+// 사람마다 받은 표 수. 기권표는 세지 않는다.
 export function countVotes(ballots: Record<string, string>): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const targetId of Object.values(ballots)) {
+    if (targetId === ABSTAIN) continue;
     counts[targetId] = (counts[targetId] ?? 0) + 1;
   }
   return counts;
@@ -76,7 +81,7 @@ export type VoteDecision =
   | { type: "noDeath" };
 
 // 동점일 때: 동점자 말고 다른 사람도 표를 받았으면 동점자끼리 재투표,
-// 동점자들만 표를 나눠 가졌으면 아무도 죽지 않는다.
+// 동점자들만 표를 나눠 가졌으면 아무도 죽지 않는다. 모두 기권했어도 아무도 죽지 않는다.
 export function decideVote(ballots: Record<string, string>): VoteDecision {
   const counts = countVotes(ballots);
   const tied = topVoted(counts);

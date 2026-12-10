@@ -1,3 +1,4 @@
+import ExecutionOutcome from "../components/ExecutionOutcome";
 import Screen from "../components/Screen";
 import Tally from "../components/Tally";
 import { describeExecution, playerName } from "./helpers";
@@ -30,6 +31,7 @@ function ExecutionScreen({ view, api }: GameScreenProps) {
         )
       }
     >
+      <ExecutionOutcome view={view} />
       {judged && (
         <section className="card">
           <h2>찬반 투표 결과</h2>

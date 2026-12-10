@@ -1,0 +1,994 @@
+/* 단계 알림과 결과 무대의 연출.
+   기본 스타일은 연출이 끝난 뒤의 모습이고, 애니메이션은 그 앞의 과정만 그린다.
+   그래서 움직임 줄이기 설정에서 애니메이션을 끄면 결과만 바로 보인다. */
+
+:root {
+  --flame-hot: #fff3c4;
+  --flame-mid: #ffb648;
+  --flame-edge: #ff5a1f;
+  --char: #3b2a22;
+  --blood: #c8102e;
+}
+
+/* ───────── 단계 알림 ───────── */
+
+.phase-banner {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 38%, var(--surface-2), var(--bg) 72%);
+  color: var(--text);
+  text-align: center;
+  animation-name: banner-life;
+  animation-fill-mode: both;
+  animation-timing-function: ease;
+}
+
+.phase-banner[data-tone='night'] {
+  background: radial-gradient(circle at 50% 38%, #2a2f66, #070816 72%);
+  color: var(--night);
+}
+
+.phase-banner[data-tone='dawn'] {
+  background: linear-gradient(to top, #ff9f5a 0%, #8a4a7a 38%, #1d1f4a 75%);
+  color: #ffe08a;
+}
+
+.phase-banner[data-tone='alert'] {
+  background: radial-gradient(circle at 50% 38%, #3d1b2c, var(--bg) 72%);
+  color: var(--warn);
+}
+
+.phase-banner[data-tone='end'] {
+  background: radial-gradient(circle at 50% 38%, #3a3320, var(--bg) 72%);
+  color: var(--warn);
+}
+
+/* 밤·아침: 막을 반투명하게 두어, 뒤에서 주변이 어두워지고 밝아지는 모습이 보이게 한다 */
+.phase-banner[data-traveler] {
+  background: radial-gradient(ellipse at 50% 42%, rgb(9 10 23 / 35%), rgb(9 10 23 / 78%) 75%);
+}
+
+.phase-banner[data-traveler='sun'] {
+  background: radial-gradient(ellipse at 50% 42%, rgb(60 70 120 / 70%), rgb(20 28 60 / 88%) 75%);
+}
+
+/* 오른쪽에서 휙 날아와 가운데 머물고, 잠시 뒤 왼쪽으로 빠져나간다 */
+.sky-traveler {
+  width: clamp(96px, 30vw, 150px);
+  animation: travel 2.5s cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+
+.sky-traveler svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.crescent {
+  fill: #f4f6ff;
+  filter: drop-shadow(0 0 22px rgb(139 154 255 / 75%));
+}
+
+.sun circle {
+  fill: #ffd66b;
+}
+
+.sun {
+  filter: drop-shadow(0 0 26px rgb(255 214 107 / 80%));
+}
+
+.sun-rays {
+  fill: none;
+  stroke: #ffe08a;
+  stroke-linecap: round;
+  stroke-width: 5;
+  transform-origin: 50px 50px;
+  animation: sun-spin 2.5s linear both;
+}
+
+/* 날아오는 동안 글자는 숨어 있다가, 달·해가 가운데 멈추면 나타난다 */
+.phase-banner[data-traveler] .phase-banner-eyebrow,
+.phase-banner[data-traveler] .phase-banner-title,
+.phase-banner[data-traveler] .phase-banner-subtitle {
+  animation: travel-text 2.5s ease both;
+}
+
+@keyframes travel {
+  0% {
+    opacity: 0;
+    transform: translate(70vw, -40px) rotate(-30deg) scale(0.8);
+  }
+  8% {
+    opacity: 1;
+  }
+  30% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-70vw, -40px) rotate(25deg) scale(0.8);
+  }
+}
+
+@keyframes travel-text {
+  0%,
+  26% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  36%,
+  76% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes sun-spin {
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+.phase-banner-icon svg {
+  width: clamp(64px, 20vw, 104px);
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  animation: banner-pop 0.6s ease-out both;
+}
+
+.phase-banner-eyebrow {
+  color: currentColor;
+  font-size: clamp(14px, 4vw, 18px);
+  font-weight: 700;
+  animation: banner-rise 0.5s 0.08s ease-out both;
+}
+
+.phase-banner-title {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: clamp(32px, 11vw, 60px);
+  font-weight: 400;
+  line-height: 1.15;
+  word-break: keep-all;
+  animation: banner-rise 0.5s 0.12s ease-out both;
+}
+
+.phase-banner-subtitle {
+  max-width: 22em;
+  color: var(--text);
+  font-size: clamp(16px, 4.5vw, 20px);
+  opacity: 0.8;
+  word-break: keep-all;
+  animation: banner-rise 0.5s 0.2s ease-out both;
+}
+
+@keyframes banner-life {
+  0% {
+    opacity: 0;
+  }
+  14%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes banner-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.5);
+  }
+}
+
+@keyframes banner-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ───────── 지금 할 일 안내 ───────── */
+
+/* 화면 맨 위의 작은 글자 줄 자리에만 한 줄로 뜬다. 제목과 숫자를 가리지 않고, 너머의 버튼도 그대로 눌린다. */
+.step-hint {
+  position: absolute;
+  z-index: 25;
+  /* 화면 맨 위의 작은 글자 줄(예: "1번째 밤 · 1차 선택") 자리. 오른쪽의 숫자·버튼 자리는 비워 둔다. */
+  top: calc(16px + env(safe-area-inset-top));
+  right: 112px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  margin: 0;
+  padding: 2px 10px 2px 4px;
+  overflow: hidden;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid rgb(139 154 255 / 60%);
+  border-radius: 999px;
+  background: rgb(25 28 51 / 96%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  animation: hint-life 3.2s ease both;
+}
+
+.step-hint-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+@keyframes hint-life {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ───────── 결과 무대 공통 ───────── */
+
+.stage {
+  /* 단계 알림이 사라진 뒤에 연출을 시작한다 */
+  --start: 1.5s;
+  --stamp-at: 1.5s;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(170px, 30dvh, 300px);
+  /* 아래쪽은 도장 자리로 비워 둔다 */
+  padding-bottom: clamp(30px, 6dvh, 52px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 42%, var(--surface-2), var(--surface) 72%);
+  isolation: isolate;
+}
+
+.plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 12px 28px;
+}
+
+.plate-name {
+  position: relative;
+  z-index: 2;
+  color: var(--text);
+  font-size: clamp(32px, 11vw, 60px);
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.stamp {
+  position: absolute;
+  z-index: 5;
+  bottom: clamp(10px, 3dvh, 20px);
+  left: 50%;
+  padding: 2px 14px;
+  border: 3px solid currentColor;
+  border-radius: 8px;
+  font-family: var(--display);
+  font-size: clamp(16px, 4.6vw, 22px);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-7deg);
+  animation: stamp-in 0.35s calc(var(--start) + var(--stamp-at)) cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.stamp[data-tone='danger'] {
+  color: var(--danger);
+}
+
+.stamp[data-tone='good'] {
+  color: var(--good);
+}
+
+.stamp[data-tone='calm'] {
+  color: var(--night);
+}
+
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) rotate(-7deg) scale(2.4);
+  }
+}
+
+/* ───────── 밤: 총 ───────── */
+
+.crosshair {
+  position: absolute;
+  z-index: 3;
+  width: clamp(110px, 32vw, 170px);
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  opacity: 0;
+  animation: aim-and-fire 1.3s var(--start) ease-out both;
+}
+
+@keyframes aim-and-fire {
+  0% {
+    opacity: 0;
+    transform: translate(-80px, -50px) scale(1.9) rotate(-40deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  64% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    transform: scale(0.86);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.flash {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: muzzle-flash 0.35s calc(var(--start) + 0.88s) ease-out both;
+}
+
+@keyframes muzzle-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.stage[data-kind='shot'],
+.stage[data-kind='saved'] {
+  /* 아침은 해가 날아오는 알림(2.5초)이 끝난 뒤에 시작한다 */
+  --start: 2.6s;
+  animation: shake 0.45s calc(var(--start) + 0.9s) both;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(-7px, 3px);
+  }
+  40% {
+    transform: translate(6px, -4px);
+  }
+  60% {
+    transform: translate(-4px, 2px);
+  }
+  80% {
+    transform: translate(3px, -1px);
+  }
+}
+
+/* 맞은 이름: 기울고 흐려지며 빨간 줄이 그어진다 */
+.stage[data-kind='shot'] .plate-name {
+  color: var(--muted);
+  transform: rotate(-4deg);
+  animation: name-hit 0.5s calc(var(--start) + 0.9s) both;
+}
+
+.stage[data-kind='shot'] .plate-name::after {
+  position: absolute;
+  top: 54%;
+  right: -6%;
+  left: -6%;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--danger);
+  content: '';
+  transform-origin: left;
+  animation: strike 0.35s calc(var(--start) + 1.25s) ease-out both;
+}
+
+@keyframes name-hit {
+  0% {
+    color: var(--text);
+    transform: none;
+  }
+  25% {
+    transform: translateX(-8px) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(6px) rotate(-6deg);
+  }
+}
+
+@keyframes strike {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.bullet-hole {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: clamp(56px, 16vw, 84px);
+  transform: translate(-50%, -50%);
+  animation: hole-pop 0.25s calc(var(--start) + 0.9s) ease-out both;
+}
+
+.bullet-hole .hole {
+  fill: #05060d;
+  stroke: var(--blood);
+  stroke-width: 3;
+}
+
+.bullet-hole .crack {
+  fill: none;
+  stroke: rgb(238 240 250 / 55%);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+@keyframes hole-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+  }
+}
+
+.drip {
+  position: absolute;
+  z-index: 1;
+  top: 58%;
+  left: var(--x);
+  width: 6px;
+  height: var(--length);
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(var(--blood), #6d0a17);
+  transform-origin: top;
+  animation: drip 0.9s calc(var(--start) + 1.05s + var(--delay)) ease-in both;
+}
+
+@keyframes drip {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* ───────── 밤: 의사가 막음 ───────── */
+
+.stage[data-kind='saved'] .plate-name {
+  color: var(--good);
+  text-shadow: 0 0 18px rgb(69 208 143 / 55%);
+  animation: name-saved 0.6s calc(var(--start) + 0.9s) both;
+}
+
+@keyframes name-saved {
+  from {
+    color: var(--muted);
+    text-shadow: none;
+  }
+}
+
+/* 방패는 이름 뒤에 서서 이름을 감싼다 */
+.shield {
+  position: absolute;
+  z-index: 1;
+  width: clamp(120px, 36vw, 180px);
+  fill: rgb(69 208 143 / 14%);
+  stroke: var(--good);
+  stroke-linejoin: round;
+  stroke-width: 4;
+  opacity: 0.85;
+  animation: shield-up 0.55s calc(var(--start) + 0.8s) ease-out both;
+}
+
+.shield .cross {
+  stroke-linecap: round;
+  stroke-width: 7;
+}
+
+@keyframes shield-up {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* ───────── 낮: 불 ───────── */
+
+.stage[data-kind='burn'] {
+  --stamp-at: 2.6s;
+}
+
+.stage[data-kind='fizzle'] {
+  --stamp-at: 1.6s;
+}
+
+/* 불길은 이름 뒤에서 타올라 글자가 타는 모습이 보이게 한다 */
+.flames {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.stage[data-kind='burn'] .plate,
+.stage[data-kind='fizzle'] .plate {
+  min-width: clamp(200px, 62vw, 340px);
+}
+
+/* 바깥은 불이 커졌다 꺼지는 흐름, 안쪽(::before)은 일렁임을 맡는다 */
+.flame {
+  position: absolute;
+  bottom: -6px;
+  left: var(--x);
+  width: calc(36px * var(--size));
+  height: calc(70px * var(--size));
+  margin-left: calc(-18px * var(--size));
+  opacity: 0;
+  transform: scale(0.5, 0);
+  transform-origin: 50% 100%;
+  animation: flame-life 2.5s var(--start) ease-in-out both;
+}
+
+.flame::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 46% 46% / 64% 64% 36% 36%;
+  background: radial-gradient(
+    ellipse at 50% 78%,
+    var(--flame-hot) 0%,
+    var(--flame-mid) 30%,
+    var(--flame-edge) 58%,
+    rgb(255 60 0 / 0%) 74%
+  );
+  content: '';
+  filter: blur(1px);
+  mix-blend-mode: screen;
+  transform-origin: 50% 100%;
+  animation: flicker var(--beat) ease-in-out infinite alternate;
+}
+
+@keyframes flame-life {
+  0% {
+    opacity: 0;
+    transform: scale(0.3, 0);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.1, 1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.5, 0);
+  }
+}
+
+@keyframes flicker {
+  from {
+    transform: scaleY(0.9) skewX(-4deg);
+  }
+  to {
+    transform: scaleY(1.12) skewX(5deg);
+  }
+}
+
+/* 글자가 한 자씩 달아올랐다가 까맣게 탄다. 누구인지 읽을 수 있게 탄 글자도 너무 어둡지 않게 둔다. */
+.burning-name .char {
+  display: inline-block;
+  color: #8a6a58;
+  text-shadow: 0 2px 0 #1a120e;
+  transform: translateY(4px) skewX(-6deg);
+  animation: char-burn 1.6s calc(var(--start) + 0.4s + var(--i) * 0.14s) ease-in both;
+}
+
+@keyframes char-burn {
+  0% {
+    color: var(--text);
+    opacity: 1;
+    transform: none;
+  }
+  30% {
+    color: #ffe08a;
+    text-shadow: 0 0 14px #ff8a2a;
+  }
+  65% {
+    color: var(--flame-edge);
+    text-shadow: 0 0 8px #ff3d00;
+    transform: translateY(-2px);
+  }
+  85% {
+    color: var(--char);
+  }
+}
+
+.ember {
+  position: absolute;
+  z-index: 3;
+  bottom: 24%;
+  left: var(--x);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--flame-mid);
+  box-shadow: 0 0 6px var(--flame-edge);
+  opacity: 0;
+  animation: ember-rise 1.4s calc(var(--start) + 0.9s + var(--delay)) ease-out 2 both;
+}
+
+@keyframes ember-rise {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(12px, -100px) scale(0.3);
+  }
+}
+
+.smoke {
+  position: absolute;
+  z-index: 1;
+  bottom: 36%;
+  left: 50%;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(rgb(154 161 194 / 40%), transparent 70%);
+  opacity: 0;
+  animation: smoke 2.8s calc(var(--start) + 1.9s) ease-out infinite;
+}
+
+@keyframes smoke {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-36%, -100px) scale(1.7);
+  }
+}
+
+/* 살아남음: 불이 크게 붙었다가 비가 쏟아져 꺼지고, 김이 피어오른다 */
+.stage[data-kind='fizzle'] {
+  --stamp-at: 2.4s;
+}
+
+.stage[data-kind='fizzle'] .flame {
+  animation: flame-doused 2.2s var(--start) ease-in-out both;
+}
+
+.stage[data-kind='fizzle'] .smoke {
+  bottom: 30%;
+  width: 120px;
+  height: 120px;
+  background: radial-gradient(rgb(220 228 255 / 55%), transparent 70%);
+  animation: steam 1.8s calc(var(--start) + 1.5s) ease-out 2 both;
+}
+
+.stage[data-kind='fizzle'] .plate-name {
+  color: var(--good);
+  text-shadow: 0 0 18px rgb(69 208 143 / 50%);
+  animation: name-cool 2.4s var(--start) both;
+}
+
+@keyframes flame-doused {
+  0% {
+    opacity: 0;
+    transform: scale(0.3, 0);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.05, 1.1);
+  }
+  /* 비가 닿으며 사그라든다 */
+  75% {
+    opacity: 0.6;
+    transform: scale(0.8, 0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4, 0);
+  }
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-44%, -110px) scale(1.8);
+  }
+}
+
+@keyframes name-cool {
+  0% {
+    color: var(--text);
+    text-shadow: none;
+  }
+  40% {
+    color: #ffcf8a;
+    text-shadow: 0 0 12px #ff8a2a;
+  }
+  75% {
+    color: var(--text);
+    text-shadow: none;
+  }
+}
+
+/* 빗줄기: 무대 위에서 비스듬히 쏟아졌다가 그친다 */
+.rain {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  animation: rain-shower 1.9s calc(var(--start) + 0.7s) ease-in-out both;
+}
+
+.raindrop {
+  position: absolute;
+  top: -20%;
+  left: var(--x);
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: linear-gradient(transparent, #a9c8ff);
+  transform: rotate(12deg);
+  animation: raindrop-fall 0.5s calc(var(--start) + 0.7s + var(--delay)) linear 4 both;
+}
+
+@keyframes rain-shower {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes raindrop-fall {
+  from {
+    transform: translate(0, 0) rotate(12deg);
+  }
+  to {
+    transform: translate(-34px, 260px) rotate(12deg);
+  }
+}
+
+/* ───────── 낮: 동점 ───────── */
+
+.stage[data-kind='tie'] {
+  --stamp-at: 1.7s;
+  align-content: center;
+  gap: 6px;
+  padding-bottom: 48px;
+}
+
+.scales {
+  width: clamp(130px, 40vw, 200px);
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+
+.scales .beam {
+  transform-origin: 100px 24px;
+  animation: teeter 2s var(--start) ease-in-out both;
+}
+
+@keyframes teeter {
+  0% {
+    transform: rotate(-16deg);
+  }
+  25% {
+    transform: rotate(11deg);
+  }
+  50% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.tie-names {
+  max-width: 90%;
+  overflow: hidden;
+  font-size: clamp(18px, 5.4vw, 26px);
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ───────── 게임 끝: 해와 붉은 달 ───────── */
+
+.stage[data-kind='sunrise'],
+.stage[data-kind='bloodmoon'] {
+  --stamp-at: 1.3s;
+  height: clamp(190px, 34dvh, 320px);
+}
+
+.stage[data-kind='sunrise'] {
+  background: linear-gradient(to top, #ffb648 0%, #ff7a59 22%, #5b3b7a 58%, var(--surface) 100%);
+}
+
+.stage[data-kind='bloodmoon'] {
+  background: linear-gradient(to top, #3d0b16 0%, #1a0b1f 45%, #07080f 100%);
+}
+
+.sky-body {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  width: clamp(80px, 24vw, 124px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  animation: rise 1.5s var(--start) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stage[data-kind='sunrise'] .sky-body {
+  background: radial-gradient(circle, #fffbe6 0%, #ffd66b 60%, #ffb648 100%);
+  box-shadow: 0 0 60px 10px rgb(255 214 107 / 70%);
+}
+
+.stage[data-kind='bloodmoon'] .sky-body {
+  background: radial-gradient(circle at 40% 38%, #ff8a80 0%, #c62839 55%, #7a0f20 100%);
+  box-shadow: 0 0 60px 8px rgb(198 40 57 / 60%);
+}
+
+@keyframes rise {
+  from {
+    transform: translate(-50%, 150%);
+  }
+}
+
+.ray {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40%;
+  border-radius: 2px;
+  background: linear-gradient(#ffe08a, transparent);
+  transform: translateX(-50%) rotate(var(--angle)) translateY(78%);
+  transform-origin: 50% 0;
+  animation: ray-pulse 2.4s calc(var(--start) + 1.2s) ease-in-out infinite;
+}
+
+@keyframes ray-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.horizon {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 22%;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+  background: var(--bg);
+}
+
+/* 움직임 줄이기: 연출 없이 결과 모습만 보여 준다 */
+@media (prefers-reduced-motion: reduce) {
+  .phase-banner,
+  .phase-banner *,
+  .stage,
+  .stage *,
+  .stage *::before,
+  .stage *::after {
+    animation: none !important;
+  }
+
+  .phase-banner {
+    display: none;
+  }
+
+  .step-hint {
+    animation: none;
+  }
+
+  .sky-traveler,
+  .sun-rays {
+    animation: none;
+  }
+}

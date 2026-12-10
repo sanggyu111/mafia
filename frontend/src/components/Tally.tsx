@@ -1,3 +1,4 @@
+import { ABSTAIN } from "@mafia/shared/rules";
 import type { PlayerView } from "@mafia/shared/view";
 
 type TallyProps = {
@@ -9,7 +10,8 @@ function Tally({ view }: TallyProps) {
   const tally = view.lastTally;
   if (!tally) return null;
 
-  const nameOf = (id: string) => view.players.find((player) => player.id === id)?.name ?? "?";
+  const nameOf = (id: string) =>
+    id === ABSTAIN ? "기권" : (view.players.find((player) => player.id === id)?.name ?? "?");
   const rows = Object.entries(tally.counts).sort((a, b) => b[1] - a[1]);
 
   return (
@@ -30,6 +32,20 @@ function Tally({ view }: TallyProps) {
             <strong>{count}표</strong>
           </li>
         ))}
+        {tally.abstained > 0 && (
+          <li>
+            <span className="player-name">기권</span>
+            {tally.ballots && (
+              <span className="tag">
+                {Object.keys(tally.ballots)
+                  .filter((voterId) => tally.ballots?.[voterId] === ABSTAIN)
+                  .map(nameOf)
+                  .join(", ")}
+              </span>
+            )}
+            <strong>{tally.abstained}표</strong>
+          </li>
+        )}
       </ul>
     </section>
   );

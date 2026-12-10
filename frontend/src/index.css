@@ -16,6 +16,8 @@
   --light-white: #f4f6ff;
 
   --sans: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  /* 제목·단계 알림·도장에 쓰는 굵은 글꼴 */
+  --display: 'Black Han Sans', var(--sans);
 
   font: 17px/1.5 var(--sans);
   color-scheme: dark;

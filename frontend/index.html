@@ -1,14 +1,41 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" translate="no">
   <head>
     <meta charset="UTF-8" />
+    <!-- 크롬 자동 번역이 화면 글자를 바꾸면 React 화면이 깨질 수 있어 번역을 막는다 -->
+    <meta name="google" content="notranslate" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌙</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0e1020" />
+    <!-- 제목·알림·도장에 쓰는 굵은 글꼴. 받지 못하면 기본 글꼴로 보인다.
+         구글 글꼴이 늦게 와도 첫 화면을 막지 않도록, 먼저 print용으로 받아 두고 다 받으면 화면에 쓴다. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
     <title>마피아</title>
+    <!-- 스크립트를 받는 동안 흰 화면 대신 보이는 첫 화면. React가 그리기 시작하면 바로 바뀐다. -->
+    <style>
+      html, body { margin: 0; background: #0e1020; color: #eef0fa; }
+      .boot {
+        display: grid; place-content: center; gap: 10px; min-height: 100vh; min-height: 100dvh;
+        font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; text-align: center;
+      }
+      .boot-title { font-family: 'Black Han Sans', system-ui, sans-serif; font-size: 40px; }
+      .boot-note { color: #9aa1c2; font-size: 14px; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <span class="boot-title">마피아 게임</span>
+        <span class="boot-note">불러오는 중…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

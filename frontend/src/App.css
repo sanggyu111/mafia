@@ -117,6 +117,8 @@
   margin: 0 -4px;
   padding: 4px 4px 24px;
   overflow-y: auto;
+  /* 대기실에 사람이 들어와 목록이 길어질 때 크롬이 아래 내용을 붙잡아 저절로 스크롤하지 않게 한다 */
+  overflow-anchor: none;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
@@ -151,8 +153,15 @@
   font-weight: 800;
 }
 
+/* 꺼진 버튼은 반투명 대신 어두운 단색으로 둔다 (뒤의 배경이 비쳐 보이지 않게) */
 .btn:disabled {
-  opacity: 0.4;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.btn.ghost:disabled {
+  border-color: var(--border);
+  background: var(--surface);
 }
 
 .btn.danger {
@@ -209,6 +218,36 @@
   background: var(--surface-2);
 }
 
+/* 한 번 눌러 골라 둔 칸: 점선 테두리와 "한 번 더" 표시. 같은 칸을 한 번 더 누르면 결정된다. */
+.player-btn[data-armed='true'] {
+  position: relative;
+  border-style: dashed;
+  border-color: var(--warn);
+  background: var(--surface-2);
+}
+
+.player-btn[data-armed='true']::before {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--primary-text);
+  content: '한 번 더';
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* 두 번 눌러 결정하는 버튼(처형, 살려 주기, 기권)이 한 번 눌린 상태 */
+.btn[data-armed='true'] {
+  outline: 3px dashed var(--warn);
+  outline-offset: 2px;
+}
+
 .player-btn .note {
   display: block;
   color: var(--danger);
@@ -230,6 +269,53 @@
 
 .night-seconds[data-picking='true'] {
   color: var(--good);
+}
+
+.night-seconds[data-hidden='true'] {
+  visibility: hidden;
+}
+
+/* 선택 단계의 "3/8"은 초보다 넓어서 조금 작게 쓰고, 남은 초를 아래에 작게 붙인다 */
+.night-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 34px;
+  white-space: nowrap;
+}
+
+.night-count-left {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.night-count-left[data-hurry='true'] {
+  color: var(--warn);
+}
+
+/* 밤 화면 오른쪽 위: 시계와 방장 넘기기 */
+.night-aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* 방장만 보는 "기다리지 않고 넘기기". 한 번 누르면 빨갛게 바뀌고 한 번 더 눌러야 넘어간다. */
+.host-skip {
+  min-height: 32px;
+  border-color: rgb(255 182 72 / 60%);
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.host-skip[data-armed='true'] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--primary-text);
+  font-weight: 700;
 }
 
 .night-steps {
@@ -459,6 +545,38 @@
   font-size: 15px;
 }
 
+/* 밤 화면 아래의 직업 안내 카드: 잘 보이게 크고 밝게. 모든 직업이 같은 모양이다. */
+.hold.night-guide {
+  min-height: 78px;
+  padding: 10px 14px;
+  border: 2px solid rgb(139 154 255 / 55%);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 4px rgb(139 154 255 / 10%);
+}
+
+.hold.night-guide .hold-label {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.hold.night-guide .hold-label::before {
+  margin-right: 6px;
+  color: var(--primary);
+  content: '▲';
+  font-size: 12px;
+}
+
+.hold.night-guide[data-revealed='true'] {
+  border-color: var(--primary);
+}
+
+.hold.night-guide .night-note {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .role-name {
   font-size: clamp(36px, 12vw, 48px);
   font-weight: 800;
@@ -602,6 +720,184 @@
   min-height: 40px;
 }
 
+/* 첫 화면 제목: 굵은 글꼴과 빨간 밑줄, 옆에 중절모 */
+.screen:has(.entry-form) h1 {
+  font-family: var(--display);
+  font-size: clamp(34px, 11vw, 52px);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 rgb(200 16 46 / 55%);
+}
+
+.fedora {
+  flex: none;
+  width: clamp(76px, 22vw, 110px);
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 50%));
+}
+
+.fedora-crown,
+.fedora-brim {
+  fill: #23263f;
+  stroke: #3a3f66;
+  stroke-width: 1.5;
+}
+
+.fedora-band {
+  fill: var(--blood, #c8102e);
+}
+
+/* 첫 화면: 방 만들기 / 들어가기 */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 16px보다 작으면 아이폰이 입력칸을 누를 때 화면을 확대한다 */
+.field input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 18px;
+}
+
+.field input:focus {
+  border-color: var(--primary);
+  outline: none;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field input.code-input {
+  padding: 0 8px;
+  font-size: clamp(20px, 6.5vw, 26px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.field-note {
+  min-height: 1.5em;
+  color: var(--muted);
+  font-size: 14px;
+  word-break: keep-all;
+}
+
+.field-note[data-error='true'] {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* 대기실 */
+.invite {
+  gap: 12px;
+}
+
+.invite-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  text-align: center;
+}
+
+.invite-codes dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.invite-codes dd {
+  margin: 0;
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.btn.small {
+  min-height: 48px;
+  font-size: 17px;
+}
+
+.invite-note {
+  color: var(--good);
+  font-size: 14px;
+  text-align: center;
+}
+
+.ready-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ready-chip[data-ready='true'] {
+  background: var(--good);
+  color: var(--primary-text);
+}
+
+/* 새로 들어온 사람이 눈에 띄도록 줄이 살짝 나타난다 */
+.lobby-players .player-list li {
+  animation: arrive 0.4s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    background: var(--surface-2);
+    opacity: 0;
+  }
+}
+
 .toast {
   position: fixed;
   right: 16px;
@@ -615,6 +911,549 @@
   color: var(--primary-text);
   font-weight: 700;
   text-align: center;
+}
+
+/* 제목 옆 버튼 묶음 (설명 · 나가기) */
+.head-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* 밑줄 글자 모양의 가벼운 버튼 */
+.text-btn {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 게임 설명: 작은 창에서 한 장씩 넘겨 본다 */
+.guide-backdrop {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(5 6 14 / 72%);
+  animation: guide-fade 0.2s ease-out both;
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  max-height: min(640px, 86dvh);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 55%);
+  touch-action: pan-y;
+  animation: guide-rise 0.25s ease-out both;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.guide-page {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-slide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 260px;
+  overflow-y: auto;
+  word-break: keep-all;
+  animation: guide-slide-in 0.25s ease-out both;
+}
+
+.guide-slide h2 {
+  font-family: var(--display);
+  font-size: clamp(26px, 8vw, 32px);
+  font-weight: 400;
+}
+
+.guide-slide p {
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.guide-roles {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.guide-roles dt {
+  font-weight: 800;
+}
+
+.guide-roles dd {
+  margin: 0;
+}
+
+.guide-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-steps li {
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.guide-steps li[data-pick='true'] {
+  background: rgb(69 208 143 / 18%);
+  color: var(--good);
+}
+
+.guide-lights {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.guide-lights .player-btn {
+  display: grid;
+  place-items: center;
+}
+
+.guide-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-dots li {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.guide-dots li[data-current='true'] {
+  width: 18px;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
+.guide-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@keyframes guide-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes guide-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+
+@keyframes guide-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* 내 밤 기록: 모든 직업이 같은 모양의 줄 */
+.night-log ol {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.night-log li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.night-log li + li {
+  border-top: 1px solid var(--border);
+}
+
+.night-log-day {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.night-log-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 투표 기록: 날짜별로 접고 펼친다 */
+.vote-log details + details {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.vote-log summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vote-log-entry + .vote-log-entry {
+  margin-top: 8px;
+}
+
+.vote-log-title {
+  margin-bottom: 2px;
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 투표 화살표 그림: 왼쪽 투표한 사람 → 오른쪽 받은 사람 */
+.vote-log-heads {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.vote-diagram {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 2px auto 0;
+  overflow: visible;
+}
+
+.vote-diagram text {
+  dominant-baseline: central;
+  font-size: 15px;
+}
+
+.vote-voter {
+  fill: var(--text);
+  text-anchor: end;
+}
+
+.vote-arrow {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.vote-diagram marker path {
+  fill: var(--muted);
+}
+
+.vote-target {
+  fill: var(--warn);
+  font-weight: 800;
+}
+
+.vote-target-count {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.corner-btn {
+  position: absolute;
+  z-index: 5;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 16px;
+  background: var(--bg);
+}
+
+.record-dialog {
+  height: min(640px, 86dvh);
+}
+
+.record-title {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.record-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-block {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.record-block h3 {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.record-step {
+  margin: 8px 0 2px;
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.record-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-lines li {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.record-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.record-name span {
+  margin-left: 2px;
+  font-size: 13px;
+}
+
+.record-arrow {
+  color: var(--muted);
+}
+
+.record-judgment {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: 15px;
+}
+
+.record-judgment dt {
+  color: var(--muted);
+}
+
+.record-result {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  color: var(--good);
+  font-weight: 800;
+}
+
+.record-result[data-dead='true'] {
+  color: var(--danger);
+}
+
+.history-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.history-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+}
+
+.history-date {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-outcome {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.history-outcome[data-won='true'] {
+  color: var(--good);
+}
+
+/* 대기실: 좁은 화면은 한 줄, 넓은 화면은 두 칸 */
+.lobby-layout,
+.lobby-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* 아주 작은 폰 (폭 340px 이하): 여백과 글자를 줄여 내용 자리를 확보한다 */
+@media (max-width: 340px) {
+  .screen {
+    gap: 12px;
+    padding: 14px 12px 0;
+  }
+
+  .btn {
+    min-height: 52px;
+    font-size: 17px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .player-list li {
+    padding: 8px 12px;
+  }
+
+  .player-btn {
+    min-height: 58px;
+    font-size: 17px;
+  }
+
+  .field-row {
+    gap: 8px;
+  }
+
+  .invite-codes dd {
+    font-size: 24px;
+  }
+}
+
+/* 큰 폰과 작은 태블릿: 고르는 버튼을 세 칸으로 */
+@media (min-width: 560px) {
+  .player-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 태블릿·노트북: 화면을 넓게 쓰되 입력칸과 큰 버튼은 읽기 좋은 폭으로 가운데 둔다 */
+@media (min-width: 760px) {
+  .app {
+    max-width: 880px;
+    border-inline: 1px solid var(--border);
+  }
+
+  .screen {
+    gap: 20px;
+    padding: 28px 32px 0;
+  }
+
+  .lobby-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .player-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .entry-form,
+  .segmented {
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
+  }
+
+  .screen-actions {
+    align-items: center;
+  }
+
+  .screen-actions > * {
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .stage {
+    height: clamp(220px, 34dvh, 340px);
+  }
 }
 
 /* 폰을 가로로 돌렸을 때처럼 높이가 아주 낮으면 여백과 글자를 줄여 내용 자리를 확보한다 */
@@ -661,5 +1500,15 @@
   .switch,
   .switch::after {
     transition: none;
+  }
+
+  .guide-backdrop,
+  .guide,
+  .guide-slide {
+    animation: none;
+  }
+
+  .lobby-players .player-list li {
+    animation: none;
   }
 }

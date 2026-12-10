@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/check-size.mjs",
+    "check:size": "node scripts/check-size.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "dependencies": {
     "@mafia/shared": "*",
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

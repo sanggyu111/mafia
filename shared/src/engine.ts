@@ -1,4 +1,5 @@
 import {
+  ABSTAIN,
   MAX_PLAYERS,
   MIN_PLAYERS,
   buildRoleDeck,
@@ -9,8 +10,9 @@ import {
   maxMafiaCount,
   pickMafiaTarget,
   shuffle,
-} from "./rules";
-import type { GameState, NightState, Player, Rng, Settings } from "./types";
+} from "./rules.ts";
+import { nicknameProblem } from "./room.ts";
+import type { ExecutionResult, GameState, NightState, Player, Rng, Settings } from "./types.ts";
 
 // 규칙에 어긋난 요청일 때 던진다. message는 화면에 그대로 보여 준다.
 export class GameError extends Error {}
@@ -20,22 +22,32 @@ export const DEFAULT_SETTINGS: Settings = {
   discussionSeconds: 180,
   defenseSeconds: 30,
   nightThinkSeconds: 5,
-  nightPickSeconds: 5,
   revealRoleOnDeath: false,
   judgmentVote: true,
-  doctorSelfHeal: true,
   openVote: false,
+  allowAbstain: false,
 };
+
+// 밤이 될 때 달이 날아와 "밤이 되었습니다"를 보여 주는 연출 시간. 생각 시간이 이만큼 늦게 시작해 연출에 잡아먹히지 않는다.
+export const NIGHT_INTRO_MS = 2500;
+// 밤 선택 단계 하나에 주는 시간. 이 안에 누르지 않은 사람은 대신 정해 준다.
+export const NIGHT_PICK_MS = 30_000;
+// 밤 선택 단계에서 모두 누른 뒤 다음 단계로 넘어가기까지 기다리는 시간. 그동안은 다시 눌러 바꿀 수 있다.
+export const NIGHT_PICK_GRACE_MS = 3000;
 
 type NewPlayer = { id: string; name: string };
 
 function freshRound() {
   return {
+    ready: [],
     roleConfirmed: [],
     mafiaOrder: [],
     night: null,
     investigations: [],
     lastNight: null,
+    nightHistory: [],
+    voteLog: [],
+    dayHistory: [],
     voteRound: 0,
     voteCandidates: [],
     votes: {},
@@ -85,26 +97,35 @@ export function mafiaLeaderId(state: GameState): string | null {
   return state.mafiaOrder.find((id) => alive.includes(id)) ?? null;
 }
 
+function checkedName(name: string): string {
+  const problem = nicknameProblem(name);
+  if (problem) throw new GameError(problem);
+  return name.trim();
+}
+
 export function createGame(roomCode: string, host: NewPlayer): GameState {
   return {
     roomCode,
     phase: "lobby",
     day: 0,
     settings: DEFAULT_SETTINGS,
-    players: [{ ...host, isHost: true, alive: true, role: null }],
+    players: [{ id: host.id, name: checkedName(host.name), isHost: true, alive: true, role: null }],
     ...freshRound(),
   };
 }
 
 export function addPlayer(state: GameState, player: NewPlayer): GameState {
   requirePhase(state, "lobby");
-  const name = player.name.trim();
-  if (!name) throw new GameError("닉네임을 입력해 주세요.");
+  const name = checkedName(player.name);
   if (state.players.length >= MAX_PLAYERS) {
     throw new GameError(`최대 ${MAX_PLAYERS}명까지 들어올 수 있어요.`);
   }
   if (state.players.some((existing) => existing.id === player.id)) {
     throw new GameError("이미 방에 들어와 있어요.");
+  }
+  // 투표 버튼은 이름으로만 구별하므로 같은 이름이 둘이면 안 된다
+  if (state.players.some((existing) => existing.name === name)) {
+    throw new GameError("같은 닉네임이 이미 있어요.");
   }
   return {
     ...state,
@@ -112,11 +133,48 @@ export function addPlayer(state: GameState, player: NewPlayer): GameState {
   };
 }
 
+function withoutPlayer(state: GameState, playerId: string): GameState {
+  return {
+    ...state,
+    players: state.players.filter((player) => player.id !== playerId),
+    ready: state.ready.filter((id) => id !== playerId),
+  };
+}
+
 export function removePlayer(state: GameState, hostId: string, targetId: string): GameState {
   requirePhase(state, "lobby");
   requireHost(state, hostId);
   if (getPlayer(state, targetId).isHost) throw new GameError("방장은 내보낼 수 없어요.");
-  return { ...state, players: state.players.filter((player) => player.id !== targetId) };
+  return withoutPlayer(state, targetId);
+}
+
+// 대기실에서 스스로 나간다. 방장이 나가면 가장 먼저 들어온 사람이 방장을 이어받는다.
+// 마지막 사람이 나가면 players가 빈 상태를 돌려주고, 방을 지우는 일은 부르는 쪽이 한다.
+export function leaveRoom(state: GameState, playerId: string): GameState {
+  requirePhase(state, "lobby");
+  const leaving = getPlayer(state, playerId);
+  const next = withoutPlayer(state, playerId);
+  const [newHost] = next.players;
+  if (!leaving.isHost || !newHost) return next;
+  return {
+    ...next,
+    players: next.players.map((player) => ({ ...player, isHost: player.id === newHost.id })),
+    ready: next.ready.filter((id) => id !== newHost.id),
+  };
+}
+
+export function setReady(state: GameState, playerId: string, ready: boolean): GameState {
+  requirePhase(state, "lobby");
+  if (getPlayer(state, playerId).isHost) throw new GameError("방장은 준비할 필요가 없어요.");
+  const others = state.ready.filter((id) => id !== playerId);
+  return { ...state, ready: ready ? [...others, playerId] : others };
+}
+
+// 준비완료를 아직 누르지 않은 사람 (방장 제외)
+export function notReadyIds(state: GameState): string[] {
+  return state.players
+    .filter((player) => !player.isHost && !state.ready.includes(player.id))
+    .map((player) => player.id);
 }
 
 export function updateSettings(
@@ -136,7 +194,6 @@ export function updateSettings(
       discussionSeconds: clamp(merged.discussionSeconds, 60, 600),
       defenseSeconds: clamp(merged.defenseSeconds, 10, 120),
       nightThinkSeconds: clamp(merged.nightThinkSeconds, 3, 10),
-      nightPickSeconds: clamp(merged.nightPickSeconds, 3, 10),
     },
   };
 }
@@ -150,6 +207,9 @@ export function startGame(state: GameState, hostId: string, rng: Rng): GameState
   }
   if (playerCount > MAX_PLAYERS) {
     throw new GameError(`최대 ${MAX_PLAYERS}명까지 할 수 있어요.`);
+  }
+  if (notReadyIds(state).length > 0) {
+    throw new GameError("아직 준비하지 않은 사람이 있어요.");
   }
   const deck = shuffle(
     buildRoleDeck(playerCount, effectiveMafiaCount(state.settings, playerCount)),
@@ -205,7 +265,7 @@ export function submittedActors(state: GameState): string[] {
   }
 }
 
-// 밤은 생각 시간부터 시작한다. 전날 낮의 투표·처형 기록은 이때 지운다.
+// 밤은 생각 시간부터 시작한다 (달이 날아오는 연출 시간만큼 더 길게). 전날 낮의 투표·처형 기록은 이때 지운다.
 function beginNight(state: GameState, now: number, rng: Rng): GameState {
   const alive = aliveIds(state);
   const layouts: Record<string, string[]> = {};
@@ -213,11 +273,11 @@ function beginNight(state: GameState, now: number, rng: Rng): GameState {
   return {
     ...state,
     phase: "night",
-    night: { step: "think1", layouts, firstPicks: {}, secondPicks: {}, whiteLights: {} },
+    night: { step: "think1", layouts, firstPicks: {}, secondPicks: {}, armed: {}, whiteLights: {} },
     lastTally: null,
     accusedId: null,
     lastExecution: null,
-    phaseEndsAt: now + state.settings.nightThinkSeconds * 1000,
+    phaseEndsAt: now + NIGHT_INTRO_MS + state.settings.nightThinkSeconds * 1000,
   };
 }
 
@@ -241,7 +301,8 @@ export function nightTargets(state: GameState, playerId: string): string[] {
     case "mafia":
       return alive.filter((player) => player.role !== "mafia").map((player) => player.id);
     case "doctor":
-      return (state.settings.doctorSelfHeal ? alive : others).map((player) => player.id);
+      // 의사는 자기 자신도 지킬 수 있다
+      return alive.map((player) => player.id);
     case "police":
       return others.map((player) => player.id);
     default:
@@ -280,7 +341,7 @@ function pickWhiteLights(state: GameState, night: NightState, rng: Rng): Record<
 
 function resolveNight(state: GameState, night: NightState, rng: Rng): GameState {
   const alive = state.players.filter((player) => player.alive);
-  // 2차를 누르지 않았으면 1차 선택을 그대로 쓴다
+  // 2차를 누르지 않고 넘어갔으면(목업의 단계 넘기기) 1차 선택을 그대로 쓴다
   const picks = { ...night.firstPicks, ...night.secondPicks };
 
   // 목표는 대표 마피아가 정한다. 대표가 한 번도 누르지 않았을 때만 다른 마피아의 1차 선택을 쓴다.
@@ -311,48 +372,77 @@ function resolveNight(state: GameState, night: NightState, rng: Rng): GameState 
       : state.investigations;
 
   const after = killedId ? withDeath(state, killedId) : state;
+  const lastNight = { killedId, saved, targetId, picks };
   return {
     ...after,
     phase: after.winner ? "gameOver" : "morning",
     night: null,
     investigations,
-    lastNight: { killedId, saved, targetId, picks },
+    lastNight,
+    nightHistory: [...state.nightHistory, { ...lastNight, day: state.day }],
     phaseEndsAt: null,
   };
 }
 
-function nextNightStep(state: GameState, rng: Rng): GameState {
+// 생각 단계는 정해진 시간이 지나면, 선택 단계는 살아 있는 모두가 누르면 다음으로 넘어간다
+// 선택 시간 안에 정하지 않은 사람은 골라 둔 사람으로, 골라 두지도 않았으면 1차는 무작위, 2차는 1차 선택 그대로.
+// 그래서 마피아는 언제나 누군가를 노리고, 폰을 내려놓은 사람이 있어도 밤이 멈추지 않는다.
+function fillMissingPicks(state: GameState, night: NightState, rng: Rng): NightState {
+  const key = night.step === "pick1" ? "firstPicks" : "secondPicks";
+  const picks = { ...night[key] };
+  for (const id of aliveIds(state)) {
+    if (id in picks) continue;
+    const targets = nightTargets(state, id);
+    const armed = night.armed?.[id];
+    const first = key === "secondPicks" ? night.firstPicks[id] : undefined;
+    picks[id] =
+      armed && targets.includes(armed)
+        ? armed
+        : first && targets.includes(first)
+          ? first
+          : targets[Math.floor(rng() * targets.length)];
+  }
+  return { ...night, [key]: picks, armed: {} };
+}
+
+function nextNightStep(state: GameState, now: number, rng: Rng): GameState {
   const night = getNight(state);
-  // 늦게 넘겨도 시간이 밀리지 않도록 앞 단계가 끝난 시각부터 잰다
-  const startedAt = state.phaseEndsAt ?? 0;
-  const thinkEndsAt = startedAt + state.settings.nightThinkSeconds * 1000;
-  const pickEndsAt = startedAt + state.settings.nightPickSeconds * 1000;
+  const thinkSeconds = state.settings.nightThinkSeconds * 1000;
   switch (night.step) {
     case "think1":
-      return { ...state, night: { ...night, step: "pick1" }, phaseEndsAt: pickEndsAt };
-    case "pick1":
+      return { ...state, night: { ...night, step: "pick1" }, phaseEndsAt: now + NIGHT_PICK_MS };
+    case "pick1": {
+      const filled = fillMissingPicks(state, night, rng);
       return {
         ...state,
-        night: { ...night, step: "think2", whiteLights: pickWhiteLights(state, night, rng) },
-        phaseEndsAt: thinkEndsAt,
+        night: { ...filled, step: "think2", whiteLights: pickWhiteLights(state, filled, rng) },
+        phaseEndsAt: now + thinkSeconds,
       };
+    }
     case "think2":
-      return { ...state, night: { ...night, step: "pick2" }, phaseEndsAt: pickEndsAt };
+      return { ...state, night: { ...night, step: "pick2", armed: {} }, phaseEndsAt: now + NIGHT_PICK_MS };
     case "pick2":
-      return resolveNight(state, night, rng);
+      return resolveNight(state, fillMissingPicks(state, night, rng), rng);
   }
 }
 
-// 정해진 시간이 지났으면 밤의 다음 단계로 넘긴다. 아직이면 그대로 돌려준다.
+// 정해진 시각(생각 시간 끝, 또는 모두 누른 뒤 3초)이 지났으면 다음 단계로 넘긴다. 아직이면 그대로 돌려준다.
 export function tickNight(state: GameState, now: number, rng: Rng): GameState {
-  let next = state;
-  while (next.phase === "night" && next.phaseEndsAt !== null && now >= next.phaseEndsAt) {
-    next = nextNightStep(next, rng);
+  if (state.phase !== "night" || state.phaseEndsAt === null || now < state.phaseEndsAt) {
+    return state;
   }
-  return next;
+  // 늦게 확인해도 정해진 시각을 기준으로 넘긴다
+  return nextNightStep(state, state.phaseEndsAt, rng);
 }
 
-// 선택 시간 안에는 몇 번이든 다시 누를 수 있고 마지막에 누른 사람으로 정해진다
+// 기다리지 않고 바로 다음 단계로 넘긴다. 목업 조작과 테스트에서만 쓴다.
+// 선택 단계를 이렇게 넘기면 누르지 않은 사람은 행동하지 않은 것으로 본다.
+export function forceNightStep(state: GameState, now: number, rng: Rng): GameState {
+  return nextNightStep(state, now, rng);
+}
+
+// 선택 단계가 끝나기 전까지는 몇 번이든 다시 누를 수 있고 마지막에 누른 사람으로 정해진다.
+// 30초가 지나거나, 마지막 사람이 누르고 3초가 지나면 다음 단계로 넘어간다 (tickNight가 넘긴다).
 export function submitNightAction(
   state: GameState,
   playerId: string,
@@ -362,28 +452,48 @@ export function submitNightAction(
   const night = getNight(state);
   if (!getPlayer(state, playerId).alive) throw new GameError("죽은 사람은 행동할 수 없어요.");
   if (!isPickStep(night.step)) throw new GameError("아직 누를 수 없어요.");
-  if (state.phaseEndsAt !== null && now >= state.phaseEndsAt) {
-    throw new GameError("선택 시간이 끝났어요.");
-  }
   if (!nightTargets(state, playerId).includes(targetId)) {
     throw new GameError("고를 수 없는 대상이에요.");
   }
   const picks = night.step === "pick1" ? "firstPicks" : "secondPicks";
-  return {
+  const next = {
     ...state,
     night: { ...night, [picks]: { ...night[picks], [playerId]: targetId } },
+  };
+  // 모두 눌렀으면 3초 뒤에 넘어가도록 마감을 당긴다. 그사이 다시 눌러도 마감은 그대로다.
+  if (isEveryoneDone(requiredActors(next), submittedActors(next))) {
+    const closing = now + NIGHT_PICK_GRACE_MS;
+    return { ...next, phaseEndsAt: Math.min(next.phaseEndsAt ?? closing, closing) };
+  }
+  return next;
+}
+
+export function armNightAction(state: GameState, playerId: string, targetId: string): GameState {
+  const night = getNight(state);
+  if (!getPlayer(state, playerId).alive) throw new GameError("죽은 사람은 행동할 수 없어요.");
+  if (!isPickStep(night.step)) throw new GameError("아직 누를 수 없어요.");
+  if (!nightTargets(state, playerId).includes(targetId)) {
+    throw new GameError("고를 수 없는 대상이에요.");
+  }
+  return { ...state, night: { ...night, armed: { ...night.armed, [playerId]: targetId } } };
+}
+
+function withExecution(state: GameState, lastExecution: ExecutionResult): GameState {
+  return {
+    ...state,
+    lastExecution,
+    dayHistory: [...state.dayHistory, { ...lastExecution, day: state.day }],
+    phaseEndsAt: null,
   };
 }
 
 function executeAccused(state: GameState, judgments: Record<string, boolean>): GameState {
   if (!state.accusedId) throw new GameError("지목된 사람이 없어요.");
   const after = withDeath(state, state.accusedId);
-  return {
-    ...after,
-    phase: after.winner ? "gameOver" : "execution",
-    lastExecution: { outcome: "executed", playerId: state.accusedId, judgments },
-    phaseEndsAt: null,
-  };
+  return withExecution(
+    { ...after, phase: after.winner ? "gameOver" : "execution" },
+    { outcome: "executed", playerId: state.accusedId, judgments },
+  );
 }
 
 // 방장이 다음 단계로 넘긴다
@@ -422,6 +532,13 @@ export function advance(state: GameState, hostId: string, now: number, rng: Rng)
 
 function resolveVote(state: GameState, now: number): GameState {
   const lastTally = { round: state.voteRound, ballots: state.votes };
+  state = {
+    ...state,
+    voteLog: [
+      ...state.voteLog,
+      { kind: "vote", day: state.day, round: state.voteRound, ballots: state.votes },
+    ],
+  };
   const decision = decideVote(state.votes);
   switch (decision.type) {
     case "accused":
@@ -441,14 +558,10 @@ function resolveVote(state: GameState, now: number): GameState {
         lastTally,
       };
     case "noDeath":
-      return {
-        ...state,
-        phase: "execution",
-        accusedId: null,
-        lastTally,
-        lastExecution: { outcome: "tie", playerId: null, judgments: {} },
-        phaseEndsAt: null,
-      };
+      return withExecution(
+        { ...state, phase: "execution", accusedId: null, lastTally },
+        { outcome: "tie", playerId: null, judgments: {} },
+      );
   }
 }
 
@@ -461,23 +574,34 @@ export function submitVote(
   requirePhase(state, "vote");
   if (!getPlayer(state, playerId).alive) throw new GameError("죽은 사람은 투표할 수 없어요.");
   if (playerId in state.votes) throw new GameError("이미 투표했어요.");
-  if (targetId === playerId) throw new GameError("자기 자신에게는 투표할 수 없어요.");
-  if (!state.voteCandidates.includes(targetId)) throw new GameError("고를 수 없는 대상이에요.");
+  if (targetId === ABSTAIN) {
+    if (!state.settings.allowAbstain) throw new GameError("기권은 할 수 없어요.");
+  } else {
+    if (targetId === playerId) throw new GameError("자기 자신에게는 투표할 수 없어요.");
+    if (!state.voteCandidates.includes(targetId)) throw new GameError("고를 수 없는 대상이에요.");
+  }
   const next = { ...state, votes: { ...state.votes, [playerId]: targetId } };
   return isEveryoneDone(requiredActors(next), submittedActors(next)) ? resolveVote(next, now) : next;
 }
 
 // 찬성(처형)이 반대보다 많아야 처형한다. 같으면 살려 준다.
 function resolveJudgment(state: GameState): GameState {
+  if (state.accusedId) {
+    state = {
+      ...state,
+      voteLog: [
+        ...state.voteLog,
+        { kind: "judgment", day: state.day, accusedId: state.accusedId, judgments: state.judgments },
+      ],
+    };
+  }
   const answers = Object.values(state.judgments);
   const yes = answers.filter((execute) => execute).length;
   if (yes > answers.length - yes) return executeAccused(state, state.judgments);
-  return {
-    ...state,
-    phase: "execution",
-    lastExecution: { outcome: "spared", playerId: state.accusedId, judgments: state.judgments },
-    phaseEndsAt: null,
-  };
+  return withExecution(
+    { ...state, phase: "execution" },
+    { outcome: "spared", playerId: state.accusedId, judgments: state.judgments },
+  );
 }
 
 export function submitJudgment(state: GameState, playerId: string, execute: boolean): GameState {
@@ -489,6 +613,26 @@ export function submitJudgment(state: GameState, playerId: string, execute: bool
   if (playerId in state.judgments) throw new GameError("이미 투표했어요.");
   const next = { ...state, judgments: { ...state.judgments, [playerId]: execute } };
   return isEveryoneDone(requiredActors(next), submittedActors(next)) ? resolveJudgment(next) : next;
+}
+
+// 방장이 안 누른 사람을 기다리지 않고 넘긴다. 폰을 내려놓은 친구 때문에 게임이 멈추지 않게 한다.
+// 직업 확인은 모두 확인한 것으로, 밤 선택은 안 누른 사람을 대신 정해, 투표는 안 낸 사람을 기권으로,
+// 찬반 투표는 안 고른 사람을 빼고 센다.
+export function hostSkip(state: GameState, hostId: string, now: number, rng: Rng): GameState {
+  requireHost(state, hostId);
+  switch (state.phase) {
+    case "roleReveal":
+      return beginNight({ ...state, roleConfirmed: state.players.map((player) => player.id) }, now, rng);
+    case "night":
+      if (!state.night || !isPickStep(state.night.step)) throw new GameError("지금은 넘길 수 없어요.");
+      return nextNightStep(state, now, rng);
+    case "vote":
+      return resolveVote(state, now);
+    case "judgment":
+      return resolveJudgment(state);
+    default:
+      throw new GameError("지금은 넘길 수 없어요.");
+  }
 }
 
 // 같은 사람들과 한 판 더 하도록 대기실로 돌아간다

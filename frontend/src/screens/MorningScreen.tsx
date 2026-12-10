@@ -1,4 +1,5 @@
-import NightReport from "../components/NightReport";
+import NightOutcome from "../components/NightOutcome";
+import NightLog from "../components/NightLog";
 import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
 import { ROLE_LABEL, particle } from "../labels";
@@ -16,9 +17,7 @@ function MorningScreen({ view, api }: GameScreenProps) {
           ? killed.role
             ? `직업은 ${particle(ROLE_LABEL[killed.role], "이었습니다", "였습니다")}.`
             : "지난밤 마피아에게 당했습니다."
-          : view.lastNight?.saved
-            ? "의사가 마피아의 공격을 막아 냈습니다."
-            : "마피아가 아무도 노리지 않았습니다."
+          : "의사가 마피아의 공격을 막아 냈습니다."
       }
       actions={
         view.me.isHost ? (
@@ -30,7 +29,8 @@ function MorningScreen({ view, api }: GameScreenProps) {
         )
       }
     >
-      <NightReport view={view} />
+      <NightOutcome view={view} />
+      <NightLog view={view} />
       <PlayerList players={view.players} />
     </Screen>
   );

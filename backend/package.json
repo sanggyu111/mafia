@@ -1,0 +1,26 @@
+{
+  "name": "@mafia/backend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "start": "npm run sync:shared && supabase start",
+    "stop": "supabase stop",
+    "reset": "supabase db reset",
+    "serve": "npm run sync:shared && supabase functions serve",
+    "test:backend": "npm run sync:shared && npm run reload:functions && vitest run --config vitest.config.ts",
+    "link": "supabase link",
+    "deploy": "npm run sync:shared && supabase db push && supabase functions deploy game",
+    "env:local": "node scripts/write-local-env.mjs",
+    "reload:functions": "docker restart supabase_edge_runtime_mafia-game && node -e \"setTimeout(() => {}, 3000)\""
+  },
+  "dependencies": {
+    "@mafia/shared": "*"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "supabase": "^3.5.0",
+    "vitest": "^5.1.2"
+  }
+}

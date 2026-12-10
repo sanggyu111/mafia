@@ -3,24 +3,38 @@ import {
   GameError,
   addPlayer,
   advance,
+  armNightAction,
   confirmRole,
   createGame,
+  forceNightStep,
+  hostSkip,
+  leaveRoom,
   mafiaLeaderId,
   nightTargets,
   removePlayer,
   resetToLobby,
+  setReady,
   startGame,
   submitJudgment,
   submitNightAction,
   submitVote,
   tickNight,
   updateSettings,
-} from "./engine";
-import type { GameState, Role, Settings } from "./types";
-import { toPlayerView } from "./view";
+} from "./engine.ts";
+import { ABSTAIN } from "./rules.ts";
+import type { GameState, Role, Settings } from "./types.ts";
+import { toPlayerView } from "./view.ts";
 
 const NOW = 1_000_000;
 const rng = () => 0;
+
+// 방장을 뺀 모두가 준비완료를 누른 상태로 만든다
+function readyAll(state: GameState): GameState {
+  return state.players.reduce(
+    (next, player) => (player.isHost ? next : setReady(next, player.id, true)),
+    state,
+  );
+}
 
 // p1(방장)부터 순서대로 주어진 직업을 가진 채 첫날 밤에 들어선 게임을 만든다.
 // 마피아가 여러 명이면 번호가 빠른 사람이 대표다.
@@ -30,7 +44,7 @@ function nightGame(roles: Role[], settings: Partial<Settings> = {}): GameState {
     state = addPlayer(state, { id: `p${index + 1}`, name: `플레이어${index + 1}` });
   }
   state = updateSettings(state, "p1", settings);
-  state = startGame(state, "p1", rng);
+  state = startGame(readyAll(state), "p1", rng);
   const players = state.players.map((player, index) => ({ ...player, role: roles[index] }));
   const mafiaOrder = players.filter((player) => player.role === "mafia").map((player) => player.id);
   state = { ...state, players, mafiaOrder };
@@ -38,28 +52,30 @@ function nightGame(roles: Role[], settings: Partial<Settings> = {}): GameState {
   return state;
 }
 
-// 정해진 시간이 다 지난 것으로 치고 밤의 다음 단계로 넘긴다
+// 기다리지 않고 밤의 다음 단계로 넘긴다. 선택 단계면 누르지 않은 사람은 행동하지 않은 것이 된다.
 function nextStep(state: GameState): GameState {
-  return tickNight(state, state.phaseEndsAt!, rng);
+  return forceNightStep(state, NOW, rng);
 }
 
 function tap(state: GameState, picks: Record<string, string>): GameState {
   let next = state;
   for (const [playerId, targetId] of Object.entries(picks)) {
-    next = submitNightAction(next, playerId, targetId, next.phaseEndsAt! - 1);
+    next = submitNightAction(next, playerId, targetId, NOW);
   }
   return next;
 }
 
 // 밤 하나를 끝까지 진행한다. first는 1차, second는 2차 선택이고 적지 않은 사람은 누르지 않는다.
+// 모두가 누르지 않은 선택 단계는 강제로 넘긴다.
 function playNight(
   state: GameState,
   first: Record<string, string>,
   second: Record<string, string> = {},
 ): GameState {
-  const afterFirst = tap(nextStep(state), first);
-  const afterSecond = tap(nextStep(nextStep(afterFirst)), second);
-  return nextStep(afterSecond);
+  let next = tap(nextStep(state), first);
+  if (next.night?.step === "pick1") next = nextStep(next);
+  next = tap(nextStep(next), second);
+  return next.night?.step === "pick2" ? nextStep(next) : next;
 }
 
 function toVote(state: GameState): GameState {
@@ -89,9 +105,9 @@ describe("대기실", () => {
     let state = createGame("TEST", { id: "p1", name: "방장" });
     state = addPlayer(state, { id: "p2", name: "둘" });
     state = addPlayer(state, { id: "p3", name: "셋" });
-    expect(() => startGame(state, "p1", rng)).toThrow(GameError);
+    expect(() => startGame(readyAll(state), "p1", rng)).toThrow(GameError);
     state = addPlayer(state, { id: "p4", name: "넷" });
-    expect(startGame(state, "p1", rng).phase).toBe("roleReveal");
+    expect(startGame(readyAll(state), "p1", rng).phase).toBe("roleReveal");
   });
 
   it("10명을 넘게 받을 수 없다", () => {
@@ -108,10 +124,71 @@ describe("대기실", () => {
       state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
     }
     expect(() => updateSettings(state, "p2", { openVote: true })).toThrow(GameError);
-    expect(() => startGame(state, "p2", rng)).toThrow(GameError);
+    expect(() => startGame(readyAll(state), "p2", rng)).toThrow(GameError);
     expect(() => removePlayer(state, "p2", "p3")).toThrow(GameError);
     expect(() => removePlayer(state, "p1", "p1")).toThrow(GameError);
     expect(removePlayer(state, "p1", "p3").players).toHaveLength(4);
+  });
+
+  it("같은 닉네임과 너무 긴 닉네임은 받지 않는다", () => {
+    const state = createGame("TEST", { id: "p1", name: "유진" });
+    expect(() => addPlayer(state, { id: "p2", name: " 유진 " })).toThrow("같은 닉네임");
+    expect(() => addPlayer(state, { id: "p2", name: "아홉글자닉네임이다" })).toThrow("8글자");
+    expect(() => addPlayer(state, { id: "p2", name: "   " })).toThrow(GameError);
+    expect(addPlayer(state, { id: "p2", name: " 지훈 " }).players[1].name).toBe("지훈");
+  });
+
+  it("방장을 뺀 모두가 준비완료를 눌러야 시작할 수 있다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 4; index++) {
+      state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+    }
+    state = setReady(state, "p2", true);
+    state = setReady(state, "p3", true);
+    expect(() => startGame(state, "p1", rng)).toThrow("준비하지 않은");
+    state = setReady(state, "p4", true);
+    state = setReady(state, "p4", false);
+    expect(() => startGame(state, "p1", rng)).toThrow("준비하지 않은");
+    state = setReady(state, "p4", true);
+    expect(() => setReady(state, "p1", true)).toThrow(GameError);
+    expect(startGame(state, "p1", rng).phase).toBe("roleReveal");
+  });
+
+  it("준비한 사람이 내보내지거나 나가면 준비 목록에서도 빠진다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 4; index++) {
+      state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+      state = setReady(state, `p${index}`, true);
+    }
+    expect(removePlayer(state, "p1", "p2").ready).toEqual(["p3", "p4"]);
+    expect(leaveRoom(state, "p3").ready).toEqual(["p2", "p4"]);
+  });
+
+  it("방장이 나가면 가장 먼저 들어온 사람이 방장이 된다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    state = addPlayer(state, { id: "p2", name: "둘" });
+    state = addPlayer(state, { id: "p3", name: "셋" });
+    state = setReady(state, "p2", true);
+    state = leaveRoom(state, "p1");
+    expect(state.players.map((player) => [player.id, player.isHost])).toEqual([
+      ["p2", true],
+      ["p3", false],
+    ]);
+    // 새 방장은 시작 버튼을 누르므로 준비 목록에서 빠진다
+    expect(state.ready).toEqual([]);
+    state = leaveRoom(leaveRoom(state, "p2"), "p3");
+    expect(state.players).toEqual([]);
+  });
+
+  it("한 판이 끝나고 대기실로 돌아오면 다시 준비해야 한다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 4; index++) {
+      state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+    }
+    state = startGame(readyAll(state), "p1", rng);
+    state = resetToLobby({ ...state, phase: "gameOver" }, "p1");
+    expect(state.ready).toEqual([]);
+    expect(toPlayerView(state, "p1").players.every((player) => !player.ready)).toBe(true);
   });
 
   it("시작하면 인원에 맞는 직업이 한 장씩 돌아간다", () => {
@@ -119,7 +196,7 @@ describe("대기실", () => {
     for (let index = 2; index <= 8; index++) {
       state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
     }
-    const roles = startGame(state, "p1", Math.random).players.map((player) => player.role);
+    const roles = startGame(readyAll(state), "p1", Math.random).players.map((player) => player.role);
     expect(roles.filter((role) => role === "mafia")).toHaveLength(2);
     expect(roles.filter((role) => role === "doctor")).toHaveLength(1);
     expect(roles.filter((role) => role === "police")).toHaveLength(1);
@@ -131,20 +208,16 @@ describe("대기실", () => {
     for (let index = 2; index <= 4; index++) {
       state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
     }
-    state = startGame(state, "p1", rng);
+    state = startGame(readyAll(state), "p1", rng);
     for (const id of ["p1", "p2", "p3"]) state = confirmRole(state, id, NOW, rng);
     expect(state.phase).toBe("roleReveal");
     expect(confirmRole(state, "p4", NOW, rng).phase).toBe("night");
   });
 
-  it("밤 시간은 3~10초 사이로만 정할 수 있다", () => {
+  it("밤 생각 시간은 3~10초 사이로만 정할 수 있다", () => {
     const state = createGame("TEST", { id: "p1", name: "방장" });
-    const short = updateSettings(state, "p1", { nightThinkSeconds: 1, nightPickSeconds: 0 });
-    expect(short.settings.nightThinkSeconds).toBe(3);
-    expect(short.settings.nightPickSeconds).toBe(3);
-    const long = updateSettings(state, "p1", { nightThinkSeconds: 60, nightPickSeconds: 11 });
-    expect(long.settings.nightThinkSeconds).toBe(10);
-    expect(long.settings.nightPickSeconds).toBe(10);
+    expect(updateSettings(state, "p1", { nightThinkSeconds: 1 }).settings.nightThinkSeconds).toBe(3);
+    expect(updateSettings(state, "p1", { nightThinkSeconds: 60 }).settings.nightThinkSeconds).toBe(10);
   });
 
   it("마피아 중 한 명이 대표가 된다", () => {
@@ -152,7 +225,7 @@ describe("대기실", () => {
     for (let index = 2; index <= 8; index++) {
       state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
     }
-    state = startGame(state, "p1", Math.random);
+    state = startGame(readyAll(state), "p1", Math.random);
     const mafiaIds = state.players
       .filter((player) => player.role === "mafia")
       .map((player) => player.id);
@@ -162,45 +235,99 @@ describe("대기실", () => {
 });
 
 describe("밤의 진행", () => {
-  it("생각 → 선택 → 생각 → 선택 순서로 정해진 시간만큼 진행한다", () => {
-    let state = nightGame(SIX, { nightThinkSeconds: 4, nightPickSeconds: 6 });
+  it("생각 시간이 지나면 30초 선택으로 넘어가고, 모두 누르면 3초 뒤에 다음 단계로 넘어간다", () => {
+    let state = nightGame(SIX, { nightThinkSeconds: 4 });
     expect(state.night?.step).toBe("think1");
-    expect(state.phaseEndsAt).toBe(NOW + 4_000);
+    // 달이 날아오는 연출 2.5초 뒤에 생각 4초가 시작된다
+    expect(state.phaseEndsAt).toBe(NOW + 6_500);
 
-    expect(tickNight(state, NOW + 3_999, rng)).toBe(state);
-    state = tickNight(state, NOW + 4_000, rng);
+    expect(tickNight(state, NOW + 6_499, rng)).toBe(state);
+    state = tickNight(state, NOW + 6_500, rng);
     expect(state.night?.step).toBe("pick1");
-    expect(state.phaseEndsAt).toBe(NOW + 10_000);
+    // 선택 단계는 30초
+    expect(state.phaseEndsAt).toBe(NOW + 36_500);
 
-    state = nextStep(state);
+    state = tap(state, { p1: "p5", p2: "p5", p3: "p3", p4: "p1", p5: "p2" });
+    expect(state.night?.step).toBe("pick1");
+    expect(state.phaseEndsAt).toBe(NOW + 36_500);
+    // 마지막 사람이 누르면 마감이 3초 뒤로 당겨진다. 그사이에는 다시 눌러 바꿀 수 있다.
+    state = submitNightAction(state, "p6", "p1", NOW + 9_000);
+    expect(state.night?.step).toBe("pick1");
+    expect(state.phaseEndsAt).toBe(NOW + 12_000);
+    state = submitNightAction(state, "p6", "p2", NOW + 10_000);
+    expect(state.phaseEndsAt).toBe(NOW + 12_000);
+    expect(tickNight(state, NOW + 11_999, rng)).toBe(state);
+    state = tickNight(state, NOW + 12_000, rng);
     expect(state.night?.step).toBe("think2");
-    expect(state.phaseEndsAt).toBe(NOW + 14_000);
+    expect(state.night?.firstPicks.p6).toBe("p2");
+    expect(state.phaseEndsAt).toBe(NOW + 16_000);
 
+    state = tickNight(state, NOW + 16_000, rng);
+    expect(state.night?.step).toBe("pick2");
+    state = tap(state, { p1: "p5", p2: "p5", p3: "p3", p4: "p1", p5: "p2" });
+    state = submitNightAction(state, "p6", "p1", NOW + 20_000);
+    expect(state.night?.step).toBe("pick2");
+    state = tickNight(state, NOW + 23_000, rng);
+    expect(state.phase).toBe("morning");
+    expect(state.lastNight?.killedId).toBe("p5");
+  });
+
+  it("늦게 확인해도 생각 시간이 끝난 시각부터 잰다", () => {
+    const state = tickNight(nightGame(SIX), NOW + 9_000, rng);
+    expect(state.night?.step).toBe("pick1");
+    expect(state.phaseEndsAt).toBe(NOW + 7_500 + 30_000);
+  });
+
+  it("30초 안에 다 누르지 않아도 시간이 되면 넘어간다", () => {
+    let state = tickNight(nightGame(SIX), NOW + 7_500, rng);
+    state = tap(state, { p1: "p5" });
+    expect(tickNight(state, NOW + 37_499, rng)).toBe(state);
+    state = tickNight(state, NOW + 37_500, rng);
+    expect(state.night?.step).toBe("think2");
+    expect(state.night?.firstPicks.p1).toBe("p5");
+  });
+
+  it("골라 두기만 하고 시간이 끝나면 골라 둔 사람으로 정해진다", () => {
+    let state = tickNight(nightGame(SIX), NOW + 7_500, rng);
+    state = armNightAction(state, "p1", "p6");
+    expect(toPlayerView(state, "p1").night.myArmedId).toBe("p6");
+    state = tickNight(state, NOW + 37_500, rng);
+    expect(state.night?.firstPicks.p1).toBe("p6");
+    expect(state.night?.firstPicks.p2).toBe("p3");
+    expect(state.night?.armed).toEqual({});
+  });
+
+  it("골라 두기는 정한 것으로 세지 않고, 정한 사람이 있으면 정한 쪽을 쓴다", () => {
+    let state = nextStep(nightGame(SIX));
+    state = armNightAction(state, "p1", "p6");
+    expect(toPlayerView(state, "p1").submittedIds).toEqual([]);
+    state = tap(state, { p1: "p5" });
+    expect(nextStep(state).night?.firstPicks.p1).toBe("p5");
+  });
+
+  it("2차에 골라 두기만 하면 1차 선택 대신 골라 둔 사람으로 정해진다", () => {
+    let state = nextStep(tap(nextStep(nightGame(SIX)), { p1: "p5", p2: "p5", p3: "p5" }));
     state = nextStep(state);
     expect(state.night?.step).toBe("pick2");
-    expect(state.phaseEndsAt).toBe(NOW + 20_000);
-
-    state = nextStep(state);
-    expect(state.phase).toBe("morning");
-    expect(state.night).toBeNull();
+    state = nextStep(armNightAction(state, "p1", "p4"));
+    expect(state.lastNight?.picks.p1).toBe("p4");
+    expect(state.lastNight?.picks.p2).toBe("p5");
   });
 
-  it("늦게 확인해도 지난 단계를 한꺼번에 넘긴다", () => {
-    const state = tickNight(nightGame(SIX), NOW + 60_000, rng);
-    expect(state.phase).toBe("morning");
+  it("고를 수 없는 사람이나 생각 시간에는 골라 둘 수 없다", () => {
+    const thinking = nightGame(SIX);
+    expect(() => armNightAction(thinking, "p1", "p5")).toThrow("아직 누를 수 없어요.");
+    expect(() => armNightAction(nextStep(thinking), "p2", "p1")).toThrow("고를 수 없는 대상이에요.");
   });
 
-  it("생각 시간에는 누를 수 없고, 선택 시간이 끝난 뒤에도 누를 수 없다", () => {
+  it("생각 시간에는 누를 수 없다", () => {
     const thinking = nightGame(SIX);
     expect(() => submitNightAction(thinking, "p5", "p1", NOW)).toThrow("아직 누를 수 없어요.");
     const picking = nextStep(thinking);
-    expect(() => submitNightAction(picking, "p5", "p1", picking.phaseEndsAt!)).toThrow(
-      "선택 시간이 끝났어요.",
-    );
     expect(submitNightAction(picking, "p5", "p1", NOW).night?.firstPicks).toEqual({ p5: "p1" });
   });
 
-  it("선택 시간 안에는 다시 누를 수 있고 마지막에 누른 사람으로 정해진다", () => {
+  it("선택 단계가 끝나기 전에는 다시 누를 수 있고 마지막에 누른 사람으로 정해진다", () => {
     const state = tap(tap(nextStep(nightGame(SIX)), { p3: "p5" }), { p3: "p6" });
     expect(state.night?.firstPicks).toEqual({ p3: "p6" });
   });
@@ -210,7 +337,7 @@ describe("밤의 진행", () => {
     for (let index = 2; index <= 8; index++) {
       state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
     }
-    state = startGame(state, "p1", Math.random);
+    state = startGame(readyAll(state), "p1", Math.random);
     for (const player of state.players) state = confirmRole(state, player.id, NOW, Math.random);
 
     const layouts = Object.values(state.night!.layouts);
@@ -228,9 +355,8 @@ describe("밤의 진행", () => {
     expect(() => tap(nextStep(state), { p2: "p1" })).toThrow("고를 수 없는 대상이에요.");
   });
 
-  it("의사가 자기 자신을 지킬 수 있는지는 설정을 따른다", () => {
+  it("의사는 자기 자신도 지킬 수 있다", () => {
     expect(nightTargets(nightGame(SIX), "p3")).toContain("p3");
-    expect(nightTargets(nightGame(SIX, { doctorSelfHeal: false }), "p3")).not.toContain("p3");
   });
 
   it("죽은 사람은 다음 밤에 행동하지 않는다", () => {
@@ -266,15 +392,19 @@ describe("밤의 결과", () => {
     expect(state.lastNight).toMatchObject({ killedId: "p5", saved: false });
   });
 
-  it("대표가 한 번도 누르지 않았으면 다른 마피아의 1차 선택을 쓴다", () => {
-    const state = playNight(nightGame(SIX), { p2: "p6" }, { p2: "p5" });
-    expect(state.lastNight).toMatchObject({ killedId: "p6", targetId: "p6" });
+  it("시간 안에 누르지 않은 사람은 대신 정해진다: 1차는 무작위, 2차는 1차 선택 그대로", () => {
+    const afterFirst = nextStep(tap(nextStep(nightGame(SIX)), { p2: "p6" }));
+    const firstPicks = afterFirst.night!.firstPicks;
+    expect(Object.keys(firstPicks).sort()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    expect(firstPicks.p2).toBe("p6");
+    const morning = nextStep(nextStep(afterFirst));
+    expect(morning.lastNight?.picks).toEqual(firstPicks);
   });
 
-  it("마피아가 아무도 누르지 않으면 아무도 죽지 않는다", () => {
+  it("마피아가 아무도 누르지 않아도 누군가는 노려진다", () => {
     const state = playNight(nightGame(SIX), { p3: "p5", p4: "p1" });
     expect(state.phase).toBe("morning");
-    expect(state.lastNight).toMatchObject({ killedId: null, saved: false, targetId: null });
+    expect(state.lastNight?.targetId).not.toBeNull();
   });
 
   it("대표가 죽으면 남은 마피아가 대표를 이어받는다", () => {
@@ -325,9 +455,9 @@ describe("2차에 켜지는 불", () => {
     expect(toPlayerView(state, "p2").night.whiteLightId).toBe("p5");
   });
 
-  it("동료가 누르지 않았으면 마피아의 하얀불은 켜지지 않는다", () => {
+  it("동료가 누르지 않았으면 대신 정해진 선택이 하얀불로 보인다", () => {
     const state = nextStep(tap(nextStep(nightGame(SIX)), { p1: "p5" }));
-    expect(toPlayerView(state, "p1").night.whiteLightId).toBeNull();
+    expect(toPlayerView(state, "p1").night.whiteLightId).toBe(state.night?.firstPicks.p2);
     expect(toPlayerView(state, "p2").night.whiteLightId).toBe("p5");
   });
 
@@ -503,6 +633,72 @@ describe("게임 끝", () => {
   });
 });
 
+describe("게임 기록", () => {
+  function finishedGame() {
+    const night = playNight(nightGame(["mafia", "doctor", "police", "citizen"]), {
+      p1: "p4",
+      p2: "p4",
+      p3: "p1",
+      p4: "p2",
+    });
+    const voted = castVotes(toVote(night), { p1: "p2", p2: "p1", p3: "p1", p4: "p1" });
+    return { night, over: castJudgments(advance(voted, "p1", NOW, rng), { p2: true, p3: true, p4: false }) };
+  }
+
+  it("게임이 끝나기 전에는 기록을 보내지 않는다", () => {
+    expect(toPlayerView(finishedGame().night, "p2").record).toBeNull();
+  });
+
+  it("밤마다 직업 있는 사람의 선택과 결과를, 낮마다 투표와 처형 결과를 담는다", () => {
+    const record = toPlayerView(finishedGame().over, "p4").record;
+    expect(record).toEqual({
+      roomCode: "TEST",
+      winner: "citizen",
+      players: [
+        { id: "0", name: "플레이어1", role: "mafia" },
+        { id: "1", name: "플레이어2", role: "doctor" },
+        { id: "2", name: "플레이어3", role: "police" },
+        { id: "3", name: "플레이어4", role: "citizen" },
+      ],
+      nights: [
+        {
+          day: 1,
+          actions: [
+            { actorId: "0", targetId: "3" },
+            { actorId: "1", targetId: "3" },
+            { actorId: "2", targetId: "0" },
+          ],
+          targetId: "3",
+          killedId: null,
+          saved: true,
+        },
+      ],
+      days: [
+        {
+          day: 1,
+          votes: [{ round: 1, ballots: { "0": "1", "1": "0", "2": "0", "3": "0" } }],
+          judgment: { accusedId: "0", judgments: { "1": true, "2": true, "3": false } },
+          outcome: "executed",
+          playerId: "0",
+        },
+      ],
+    });
+  });
+
+  it("처형 없이 넘어간 낮도 결과가 남는다", () => {
+    const state = playNight(nightGame(["mafia", "doctor", "police", "citizen", "citizen"]), {
+      p1: "p4",
+      p2: "p4",
+    });
+    const tied = castVotes(toVote(state), { p1: "p2", p2: "p1", p3: "p1", p4: "p2", p5: "p3" });
+    const retied = castVotes(tied, { p1: "p2", p2: "p1", p3: "p1", p4: "p2", p5: "p2" });
+    const spared = castJudgments(advance(retied, "p1", NOW, rng), { p1: false, p3: true, p4: false, p5: true });
+    expect(spared.dayHistory).toEqual([
+      { day: 1, outcome: "spared", playerId: "p2", judgments: { p1: false, p3: true, p4: false, p5: true } },
+    ]);
+  });
+});
+
 describe("플레이어별로 보이는 정보", () => {
   it("내 직업은 나만 알고, 참가자 목록에는 누구의 직업도 드러나지 않는다", () => {
     const state = nightGame(SIX);
@@ -537,11 +733,11 @@ describe("플레이어별로 보이는 정보", () => {
   });
 
   it("지난밤 마피아의 목표는 마피아만 알고, 내 선택은 나만 안다", () => {
-    const state = playNight(nightGame(SIX), { p1: "p5", p3: "p5", p4: "p2" });
+    const state = playNight(nightGame(SIX), { p1: "p5", p2: "p6", p3: "p5", p4: "p2" });
     expect(toPlayerView(state, "p2").lastNight).toEqual({
       killedId: null,
       saved: true,
-      myPickId: null,
+      myPickId: "p6",
       mafiaTargetId: "p5",
     });
     expect(toPlayerView(state, "p4").lastNight).toEqual({
@@ -588,5 +784,134 @@ describe("플레이어별로 보이는 정보", () => {
       "police",
       "citizen",
     ]);
+  });
+});
+
+describe("내 밤 기록", () => {
+  // p1·p2 마피아(p1 대표), p3 의사, p4 경찰, p5·p6 시민
+  const picks = { p1: "p5", p2: "p5", p4: "p1", p5: "p6", p6: "p1" };
+  const logOf = (state: GameState, id: string) => toPlayerView(state, id).nightLog;
+
+  it("모두 같은 모양으로 쌓이고, ●의 뜻은 직업마다 다르다", () => {
+    const state = playNight(nightGame(SIX), { ...picks, p3: "p3" });
+    expect(state.lastNight?.killedId).toBe("p5");
+    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: true }]);
+    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p3", marked: false }]);
+    expect(logOf(state, "p4")).toEqual([{ day: 1, pickId: "p1", marked: true }]);
+    expect(logOf(state, "p5")).toEqual([{ day: 1, pickId: "p6", marked: false }]);
+    expect(logOf(state, "p6")).toEqual([{ day: 1, pickId: "p1", marked: false }]);
+  });
+
+  it("의사가 막으면 의사는 ●, 마피아는 ○가 된다", () => {
+    const state = playNight(nightGame(SIX), { ...picks, p3: "p5" });
+    expect(state.lastNight?.saved).toBe(true);
+    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p5", marked: true }]);
+    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: false }]);
+  });
+
+  it("밤이 지날 때마다 한 줄씩 늘어난다", () => {
+    let state = playNight(nightGame(SIX), { ...picks, p3: "p5" });
+    state = castVotes(toVote(state), { p1: "p6", p2: "p6", p3: "p6", p4: "p6", p5: "p6", p6: "p1" });
+    state = castJudgments(advance(state, "p1", NOW, rng), { p1: true, p2: true, p3: true, p4: true, p5: true });
+    state = playNight(advance(state, "p1", NOW, rng), { p1: "p4", p2: "p4", p3: "p3", p4: "p2", p5: "p1" });
+    expect(logOf(state, "p4")).toEqual([
+      { day: 1, pickId: "p1", marked: true },
+      { day: 2, pickId: "p2", marked: true },
+    ]);
+  });
+});
+
+describe("투표 기록", () => {
+  function dayOne(settings: Partial<Settings>) {
+    let state = playNight(nightGame(SIX, settings), { p1: "p5", p2: "p5", p3: "p3" });
+    state = castVotes(toVote(state), { p1: "p6", p2: "p6", p3: "p6", p4: "p6", p6: "p1" });
+    return castJudgments(advance(state, "p1", NOW, rng), { p1: true, p2: false, p3: true, p4: true });
+  }
+
+  it("투표 내역 공개 설정일 때만 보인다", () => {
+    expect(toPlayerView(dayOne({}), "p1").voteLog).toBeNull();
+    expect(toPlayerView(dayOne({ openVote: true }), "p1").voteLog).not.toBeNull();
+  });
+
+  it("투표와 찬반 투표를 누가 누구에게 했는지 날짜와 함께 쌓는다", () => {
+    const log = toPlayerView(dayOne({ openVote: true }), "p2").voteLog;
+    expect(log).toEqual([
+      { kind: "vote", day: 1, round: 1, ballots: { p1: "p6", p2: "p6", p3: "p6", p4: "p6", p6: "p1" } },
+      { kind: "judgment", day: 1, accusedId: "p6", judgments: { p1: true, p2: false, p3: true, p4: true } },
+    ]);
+  });
+});
+
+describe("투표 기권", () => {
+  function voteDay(settings: Partial<Settings>) {
+    return toVote(playNight(nightGame(SIX, settings), { p1: "p5", p2: "p5", p3: "p3" }));
+  }
+
+  it("설정을 켜야 기권할 수 있다", () => {
+    expect(() => castVotes(voteDay({}), { p1: ABSTAIN })).toThrow("기권은 할 수 없어요.");
+    expect(castVotes(voteDay({ allowAbstain: true }), { p1: ABSTAIN }).votes).toEqual({ p1: ABSTAIN });
+  });
+
+  it("기권표는 누구의 득표에도 세지 않는다", () => {
+    const state = castVotes(voteDay({ allowAbstain: true }), {
+      p1: "p6",
+      p2: ABSTAIN,
+      p3: ABSTAIN,
+      p4: "p2",
+      p6: "p2",
+    });
+    expect(state.accusedId).toBe("p2");
+    expect(toPlayerView(state, "p1").lastTally).toMatchObject({ counts: { p2: 2, p6: 1 }, abstained: 2 });
+  });
+
+  it("모두 기권하면 아무도 죽지 않는다", () => {
+    const state = castVotes(voteDay({ allowAbstain: true }), {
+      p1: ABSTAIN,
+      p2: ABSTAIN,
+      p3: ABSTAIN,
+      p4: ABSTAIN,
+      p6: ABSTAIN,
+    });
+    expect(state.phase).toBe("execution");
+    expect(state.lastExecution?.outcome).toBe("tie");
+  });
+});
+
+describe("방장 넘기기", () => {
+  it("방장만 넘길 수 있다", () => {
+    const picking = tickNight(nightGame(SIX), NOW + 7_500, rng);
+    expect(() => hostSkip(picking, "p2", NOW, rng)).toThrow("방장만");
+    expect(hostSkip(picking, "p1", NOW, rng).night?.step).toBe("think2");
+  });
+
+  it("밤 선택을 넘기면 골라 두기만 한 사람은 골라 둔 사람으로 정해진다", () => {
+    const picking = armNightAction(tickNight(nightGame(SIX), NOW + 7_500, rng), "p4", "p6");
+    expect(hostSkip(picking, "p1", NOW, rng).night?.firstPicks.p4).toBe("p6");
+  });
+
+  it("밤 생각 시간에는 넘길 수 없다", () => {
+    expect(() => hostSkip(nightGame(SIX), "p1", NOW, rng)).toThrow("넘길 수 없어요");
+  });
+
+  it("투표는 안 낸 사람을 기권으로 보고 넘긴다", () => {
+    const vote = toVote(playNight(nightGame(SIX), { p1: "p5", p2: "p5", p3: "p5" }));
+    const state = hostSkip(castVotes(vote, { p1: "p6", p2: "p6" }), "p1", NOW, rng);
+    expect(state.phase).toBe("defense");
+    expect(state.accusedId).toBe("p6");
+  });
+
+  it("찬반 투표는 고른 사람만 센다", () => {
+    let state = toVote(playNight(nightGame(SIX), { p1: "p5", p2: "p5", p3: "p5" }));
+    state = castVotes(state, { p1: "p6", p2: "p6", p3: "p6", p4: "p6", p5: "p1", p6: "p1" });
+    state = castJudgments(advance(state, "p1", NOW, rng), { p1: true, p2: true });
+    state = hostSkip(state, "p1", NOW, rng);
+    expect(state.lastExecution?.outcome).toBe("executed");
+  });
+
+  it("직업 확인을 안 한 사람이 있어도 밤으로 넘긴다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 4; index++) state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+    state = startGame(readyAll(state), "p1", rng);
+    expect(hostSkip(state, "p1", NOW, rng).phase).toBe("night");
   });
 });

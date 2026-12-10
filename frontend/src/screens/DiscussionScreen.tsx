@@ -1,7 +1,8 @@
 import Countdown from "../components/Countdown";
-import NightReport from "../components/NightReport";
+import NightLog from "../components/NightLog";
 import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
+import VoteLog from "../components/VoteLog";
 import type { GameScreenProps } from "./types";
 
 function DiscussionScreen({ view, api }: GameScreenProps) {
@@ -21,9 +22,10 @@ function DiscussionScreen({ view, api }: GameScreenProps) {
         )
       }
     >
-      {/* 방장이 아침 화면을 빨리 넘겨도 경찰이 조사 결과를 볼 수 있게 여기에도 둔다 */}
-      <NightReport view={view} />
+      {/* 방장이 아침 화면을 빨리 넘겨도 밤 기록을 볼 수 있게 여기에도 둔다 */}
+      <NightLog view={view} />
       <PlayerList players={view.players} />
+      <VoteLog view={view} />
     </Screen>
   );
 }

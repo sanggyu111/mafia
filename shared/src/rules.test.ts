@@ -10,9 +10,9 @@ import {
   pickMafiaTarget,
   recommendedMafiaCount,
   shuffle,
-} from "./rules";
-import { DEFAULT_SETTINGS } from "./engine";
-import type { Player, Role } from "./types";
+} from "./rules.ts";
+import { DEFAULT_SETTINGS } from "./engine.ts";
+import type { Player, Role } from "./types.ts";
 
 function makePlayers(roles: Role[], deadIndexes: number[] = []): Player[] {
   return roles.map((role, index) => ({
