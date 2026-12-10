@@ -25,6 +25,7 @@ export type Settings = {
   openVote: boolean;
   // 낮 투표에서 기권할 수 있는지
   allowAbstain: boolean;
+  startWithDay: boolean;
 };
 
 export type Player = {

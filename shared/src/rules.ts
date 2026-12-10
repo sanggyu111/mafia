@@ -9,9 +9,8 @@ export function recommendedMafiaCount(playerCount: number): number {
   return 3;
 }
 
-// 첫날 밤에 한 명이 죽어도 마피아와 나머지의 수가 같아지지 않는 최대치
 export function maxMafiaCount(playerCount: number): number {
-  return Math.max(1, Math.floor((playerCount - 2) / 2));
+  return Math.max(1, Math.floor(playerCount / 2));
 }
 
 export function effectiveMafiaCount(settings: Settings, playerCount: number): number {

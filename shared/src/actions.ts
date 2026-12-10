@@ -72,6 +72,7 @@ const SETTING_TYPES: Record<keyof Settings, "number" | "boolean" | "count"> = {
   judgmentVote: "boolean",
   openVote: "boolean",
   allowAbstain: "boolean",
+  startWithDay: "boolean",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   judgmentVote: true,
   openVote: false,
   allowAbstain: false,
+  startWithDay: false,
 };
 
 // 밤이 될 때 달이 날아와 "밤이 되었습니다"를 보여 주는 연출 시간. 생각 시간이 이만큼 늦게 시작해 연출에 잡아먹히지 않는다.
@@ -281,13 +282,21 @@ function beginNight(state: GameState, now: number, rng: Rng): GameState {
   };
 }
 
+function beginDiscussion(state: GameState, now: number): GameState {
+  return { ...state, phase: "discussion", phaseEndsAt: now + state.settings.discussionSeconds * 1000 };
+}
+
+function beginFirstRound(state: GameState, now: number, rng: Rng): GameState {
+  return state.settings.startWithDay ? beginDiscussion(state, now) : beginNight(state, now, rng);
+}
+
 export function confirmRole(state: GameState, playerId: string, now: number, rng: Rng): GameState {
   requirePhase(state, "roleReveal");
   getPlayer(state, playerId);
   if (state.roleConfirmed.includes(playerId)) return state;
   const next = { ...state, roleConfirmed: [...state.roleConfirmed, playerId] };
   return isEveryoneDone(requiredActors(next), next.roleConfirmed)
-    ? beginNight(next, now, rng)
+    ? beginFirstRound(next, now, rng)
     : next;
 }
 
@@ -376,6 +385,7 @@ function resolveNight(state: GameState, night: NightState, rng: Rng): GameState 
   return {
     ...after,
     phase: after.winner ? "gameOver" : "morning",
+    day: state.settings.startWithDay ? state.day + 1 : state.day,
     night: null,
     investigations,
     lastNight,
@@ -501,11 +511,7 @@ export function advance(state: GameState, hostId: string, now: number, rng: Rng)
   requireHost(state, hostId);
   switch (state.phase) {
     case "morning":
-      return {
-        ...state,
-        phase: "discussion",
-        phaseEndsAt: now + state.settings.discussionSeconds * 1000,
-      };
+      return beginDiscussion(state, now);
     case "discussion":
       return {
         ...state,
@@ -524,7 +530,7 @@ export function advance(state: GameState, hostId: string, now: number, rng: Rng)
         ? { ...state, phase: "judgment", judgments: {}, phaseEndsAt: null }
         : executeAccused(state, {});
     case "execution":
-      return { ...beginNight(state, now, rng), day: state.day + 1 };
+      return { ...beginNight(state, now, rng), day: state.settings.startWithDay ? state.day : state.day + 1 };
     default:
       throw new GameError("지금은 넘길 수 없어요.");
   }
@@ -622,7 +628,7 @@ export function hostSkip(state: GameState, hostId: string, now: number, rng: Rng
   requireHost(state, hostId);
   switch (state.phase) {
     case "roleReveal":
-      return beginNight({ ...state, roleConfirmed: state.players.map((player) => player.id) }, now, rng);
+      return beginFirstRound({ ...state, roleConfirmed: state.players.map((player) => player.id) }, now, rng);
     case "night":
       if (!state.night || !isPickStep(state.night.step)) throw new GameError("지금은 넘길 수 없어요.");
       return nextNightStep(state, now, rng);

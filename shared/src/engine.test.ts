@@ -915,3 +915,60 @@ describe("방장 넘기기", () => {
     expect(hostSkip(state, "p1", NOW, rng).phase).toBe("night");
   });
 });
+
+describe("첫날 낮부터 시작", () => {
+  it("기본은 밤부터 시작한다", () => {
+    const state = nightGame(SIX);
+    expect(state.settings.startWithDay).toBe(false);
+    expect(state.phase).toBe("night");
+  });
+
+  it("켜면 모두 직업을 확인한 뒤 1번째 낮 토론부터 한다", () => {
+    const state = nightGame(SIX, { startWithDay: true });
+    expect(state.phase).toBe("discussion");
+    expect(state.day).toBe(1);
+    expect(state.night).toBeNull();
+    expect(state.phaseEndsAt).toBe(NOW + 180_000);
+  });
+
+  it("방장이 직업 확인을 넘겨도 토론부터 한다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 4; index++) state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+    state = updateSettings(state, "p1", { startWithDay: true });
+    state = startGame(readyAll(state), "p1", rng);
+    expect(hostSkip(state, "p1", NOW, rng).phase).toBe("discussion");
+  });
+
+  it("1번째 낮 다음은 1번째 밤, 그다음은 2번째 아침이다", () => {
+    let state = advance(nightGame(SIX, { startWithDay: true }), "p1", NOW, rng);
+    state = castVotes(state, { p1: "p5", p2: "p5", p3: "p5", p4: "p5", p5: "p1", p6: "p5" });
+    state = castJudgments(advance(state, "p1", NOW, rng), { p1: true, p2: true, p3: true, p4: true, p6: true });
+    expect(state.phase).toBe("execution");
+    expect(state.dayHistory.map((entry) => entry.day)).toEqual([1]);
+
+    state = advance(state, "p1", NOW, rng);
+    expect(state.phase).toBe("night");
+    expect(state.day).toBe(1);
+
+    state = playNight(state, { p1: "p6", p3: "p6" });
+    expect(state.phase).toBe("morning");
+    expect(state.day).toBe(2);
+    expect(state.nightHistory.map((entry) => entry.day)).toEqual([1]);
+  });
+});
+
+describe("마피아 수 최대치", () => {
+  it("방장이 고를 수 있는 마피아 수는 최대 인원의 절반까지다", () => {
+    const state = updateSettings(createGame("TEST", { id: "p1", name: "방장" }), "p1", { mafiaCount: 9 });
+    expect(state.settings.mafiaCount).toBe(5);
+  });
+
+  it("인원의 절반까지 마피아로 시작할 수 있다", () => {
+    let state = createGame("TEST", { id: "p1", name: "방장" });
+    for (let index = 2; index <= 6; index++) state = addPlayer(state, { id: `p${index}`, name: `친구${index}` });
+    state = updateSettings(state, "p1", { mafiaCount: 3 });
+    state = startGame(readyAll(state), "p1", rng);
+    expect(state.players.filter((player) => player.role === "mafia")).toHaveLength(3);
+    expect(state.phase).toBe("roleReveal");
+  });
+});

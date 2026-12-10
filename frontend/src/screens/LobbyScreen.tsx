@@ -134,6 +134,13 @@ function LobbyScreen({ view, api, invite }: GameScreenProps) {
                 onChange={(value) => api.updateSettings({ nightThinkSeconds: value })}
               />
               <Toggle
+                label="첫날 낮부터 시작"
+                description="켜면 직업 확인 뒤 토론부터 해요. 끄면 밤부터 시작해요"
+                checked={settings.startWithDay}
+                disabled={locked}
+                onChange={(checked) => api.updateSettings({ startWithDay: checked })}
+              />
+              <Toggle
                 label="죽은 사람 직업 공개"
                 description="죽으면 그 사람의 직업을 모두에게 알려요"
                 checked={settings.revealRoleOnDeath}

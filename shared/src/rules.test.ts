@@ -44,15 +44,21 @@ describe("직업 구성", () => {
     }
   });
 
-  it("첫날 밤에 한 명이 죽어도 바로 끝나지 않는 수까지만 마피아를 허용한다", () => {
+  it("마피아는 인원의 절반(소수점 버림)까지 허용한다", () => {
+    expect([4, 5, 6, 7, 8, 9, 10].map(maxMafiaCount)).toEqual([2, 2, 3, 3, 4, 4, 5]);
+  });
+
+  it("마피아가 최대여도 의사와 경찰 자리는 남는다", () => {
     for (let count = MIN_PLAYERS; count <= MAX_PLAYERS; count++) {
-      const mafia = maxMafiaCount(count);
-      expect(mafia).toBeLessThan(count - mafia - 1);
+      const deck = buildRoleDeck(count, maxMafiaCount(count));
+      expect(deck).toHaveLength(count);
+      expect(deck).toContain("doctor");
+      expect(deck).toContain("police");
     }
   });
 
   it("방장이 정한 마피아 수가 너무 많으면 최대치로 낮춘다", () => {
-    expect(effectiveMafiaCount({ ...DEFAULT_SETTINGS, mafiaCount: 4 }, 6)).toBe(2);
+    expect(effectiveMafiaCount({ ...DEFAULT_SETTINGS, mafiaCount: 4 }, 6)).toBe(3);
     expect(effectiveMafiaCount({ ...DEFAULT_SETTINGS, mafiaCount: 1 }, 10)).toBe(1);
     expect(effectiveMafiaCount(DEFAULT_SETTINGS, 8)).toBe(2);
   });
