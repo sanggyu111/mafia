@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 type ScreenProps = {
   eyebrow?: string;
@@ -11,11 +11,18 @@ type ScreenProps = {
   children?: ReactNode;
   // 화면 아래에 고정되는 버튼 영역
   actions?: ReactNode;
+  // 결과 화면: 결과 연출(.stage) 말고 제목·목록·버튼을 이 시간(ms) 뒤에 보여 준다
+  revealAfterMs?: number;
 };
 
-function Screen({ eyebrow, title, subtitle, aside, pinned, children, actions }: ScreenProps) {
+function Screen({ eyebrow, title, subtitle, aside, pinned, children, actions, revealAfterMs }: ScreenProps) {
+  const reveal = revealAfterMs !== undefined;
   return (
-    <main className="screen">
+    <main
+      className="screen"
+      data-reveal={reveal || undefined}
+      style={reveal ? ({ "--reveal-at": `${revealAfterMs}ms` } as CSSProperties) : undefined}
+    >
       <header className="screen-head">
         <div className="screen-head-text">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}

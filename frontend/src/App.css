@@ -1496,6 +1496,22 @@
   }
 }
 
+/* 결과 화면(아침·처형·게임 끝 직전): 단계 알림 뒤로 결과 글자가 비치지 않게 숨겼다가,
+   결과 연출의 도장이 찍힐 때(--reveal-at) 제목·목록·버튼이 스르륵 나타난다 */
+.screen[data-reveal] .screen-head h1,
+.screen[data-reveal] .screen-head .subtitle,
+.screen[data-reveal] .screen-body > :not(.stage),
+.screen[data-reveal] .screen-actions {
+  animation: reveal 0.6s var(--reveal-at) ease-out both;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* 게임이 끝날 때 마지막 결과 위로 화면이 어두워졌다가 이긴 팀을 알린다 */
 .ending {
   position: fixed;
@@ -1551,7 +1567,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ending,
-  .ending-body {
+  .ending-body,
+  .screen[data-reveal] .screen-head h1,
+  .screen[data-reveal] .screen-head .subtitle,
+  .screen[data-reveal] .screen-body > :not(.stage),
+  .screen[data-reveal] .screen-actions {
     animation: none;
   }
 

@@ -1,7 +1,7 @@
 import ExecutionOutcome from "../components/ExecutionOutcome";
 import Screen from "../components/Screen";
 import Tally from "../components/Tally";
-import { describeExecution, playerName } from "./helpers";
+import { describeExecution, executionRevealMs, playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 
 function ExecutionScreen({ view, api }: GameScreenProps) {
@@ -18,6 +18,7 @@ function ExecutionScreen({ view, api }: GameScreenProps) {
 
   return (
     <Screen
+      revealAfterMs={executionRevealMs(view)}
       eyebrow={`${view.day}번째 낮 · 결과`}
       title={text.title}
       subtitle={text.subtitle}

@@ -278,6 +278,14 @@
   border-radius: 20px;
   background: radial-gradient(ellipse at 50% 42%, var(--surface-2), var(--surface) 72%);
   isolation: isolate;
+  /* 단계 알림 뒤로 이름이 비치지 않게, 연출이 시작될 때 무대가 나타난다 */
+  animation: stage-in 0.5s calc(var(--start) - 0.5s) ease-out both;
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .plate {
@@ -397,7 +405,9 @@
 .stage[data-kind='saved'] {
   /* 아침은 해가 날아오는 알림(2.5초)이 끝난 뒤에 시작한다 */
   --start: 2.6s;
-  animation: shake 0.45s calc(var(--start) + 0.9s) both;
+  animation:
+    stage-in 0.5s calc(var(--start) - 0.5s) ease-out both,
+    shake 0.45s calc(var(--start) + 0.9s) both;
 }
 
 @keyframes shake {

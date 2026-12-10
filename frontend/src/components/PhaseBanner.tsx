@@ -7,9 +7,9 @@ import { particle } from "../labels";
 import { playerName } from "../screens/helpers";
 
 // 알림이 떠 있는 시간. 밤은 생각 시간을 덜 잡아먹도록 짧게 둔다.
-export const SHOW_MS = 1500;
+const SHOW_MS = 1500;
 // 밤·아침에는 달이나 해가 날아오는 연출이 있어 더 길다. 서버도 밤 생각 시간을 이만큼 늦게 시작한다 (NIGHT_INTRO_MS).
-export const TRAVEL_MS = NIGHT_INTRO_MS;
+const TRAVEL_MS = NIGHT_INTRO_MS;
 
 type Banner = {
   key: string;

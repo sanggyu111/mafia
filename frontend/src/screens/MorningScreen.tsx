@@ -3,6 +3,7 @@ import NightLog from "../components/NightLog";
 import PlayerList from "../components/PlayerList";
 import Screen from "../components/Screen";
 import { ROLE_LABEL, particle } from "../labels";
+import { nightRevealMs } from "./helpers";
 import type { GameScreenProps } from "./types";
 
 function MorningScreen({ view, api }: GameScreenProps) {
@@ -10,6 +11,7 @@ function MorningScreen({ view, api }: GameScreenProps) {
 
   return (
     <Screen
+      revealAfterMs={nightRevealMs()}
       eyebrow={`${view.day}번째 아침`}
       title={killed ? `${particle(killed.name, "이", "가")} 죽었습니다` : "아무도 죽지 않았습니다"}
       subtitle={
