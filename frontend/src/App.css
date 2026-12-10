@@ -1183,8 +1183,16 @@
   cursor: pointer;
 }
 
-.vote-log-entry + .vote-log-entry {
-  margin-top: 8px;
+/* 하루의 투표 중 하나를 고르는 버튼 줄. 버튼 수는 그날 한 투표 수만큼 (VoteLog.tsx에서 정한다). */
+.vote-log-picker {
+  margin-top: 10px;
+}
+
+.vote-log-picker button {
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .vote-log-title {

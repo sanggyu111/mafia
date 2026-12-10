@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { ABSTAIN } from "@mafia/shared/rules";
 import type { VoteLogEntry } from "@mafia/shared/types";
 import type { PlayerView } from "@mafia/shared/view";
@@ -72,9 +72,15 @@ function groupsOf(view: PlayerView, entry: VoteLogEntry): Group[] {
     }));
 }
 
+// 버튼에 쓰는 짧은 이름
+function shortTitleOf(entry: VoteLogEntry): string {
+  if (entry.kind === "judgment") return "찬반 투표";
+  return entry.round > 1 ? `재투표 ${entry.round - 1}` : "투표";
+}
+
 function titleOf(view: PlayerView, entry: VoteLogEntry): string {
   if (entry.kind === "judgment") return `찬반 투표 · ${playerName(view, entry.accusedId)}`;
-  return entry.round > 1 ? `재투표 ${entry.round - 1}` : "투표";
+  return shortTitleOf(entry);
 }
 
 type VoteDiagramProps = {
@@ -140,6 +146,49 @@ function VoteDiagram({ view, groups }: VoteDiagramProps) {
   );
 }
 
+type DayVotesProps = {
+  view: PlayerView;
+  entries: VoteLogEntry[];
+};
+
+// 하루의 투표(첫 투표, 재투표, 찬반 투표)를 한 번에 하나씩 보여 주고, 아래 버튼으로 고른다.
+// 버튼은 그날 한 투표 수만큼 생긴다. 고르기 전에는 가장 최근 투표를 보여 준다.
+function DayVotes({ view, entries }: DayVotesProps) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const index = picked !== null && picked < entries.length ? picked : entries.length - 1;
+  const entry = entries[index];
+
+  return (
+    <div className="vote-log-entry">
+      <p className="vote-log-title">{titleOf(view, entry)}</p>
+      <p className="vote-log-heads" aria-hidden="true">
+        <span>투표한 사람</span>
+        <span>받은 사람</span>
+      </p>
+      <VoteDiagram view={view} groups={groupsOf(view, entry)} />
+      {entries.length > 1 && (
+        <div
+          className="segmented vote-log-picker"
+          role="group"
+          aria-label="볼 투표 고르기"
+          style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))` }}
+        >
+          {entries.map((item, itemIndex) => (
+            <button
+              key={itemIndex}
+              type="button"
+              aria-pressed={itemIndex === index}
+              onClick={() => setPicked(itemIndex)}
+            >
+              {shortTitleOf(item)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type VoteLogProps = {
   view: PlayerView;
 };
@@ -158,18 +207,7 @@ function VoteLog({ view }: VoteLogProps) {
         // 가장 최근 날만 펼쳐 둔다
         <details key={day} open={day === days.at(-1)}>
           <summary>{day}번째 낮</summary>
-          {log
-            .filter((entry) => entry.day === day)
-            .map((entry, index) => (
-              <div key={index} className="vote-log-entry">
-                <p className="vote-log-title">{titleOf(view, entry)}</p>
-                <p className="vote-log-heads" aria-hidden="true">
-                  <span>투표한 사람</span>
-                  <span>받은 사람</span>
-                </p>
-                <VoteDiagram view={view} groups={groupsOf(view, entry)} />
-              </div>
-            ))}
+          <DayVotes view={view} entries={log.filter((entry) => entry.day === day)} />
         </details>
       ))}
     </section>
