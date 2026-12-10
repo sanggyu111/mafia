@@ -52,7 +52,9 @@ function NightOutcome({ view }: NightOutcomeProps) {
     return (
       <div className="stage" data-kind="shot" role="img" aria-label={`${killed.name}이(가) 총에 맞았습니다`}>
         <div className="plate">
-          <span className="plate-name">{killed.name}</span>
+          <span className="plate-name" style={{ "--chars": [...killed.name].length } as CSSProperties}>
+            {killed.name}
+          </span>
           <BulletHole />
           {DRIPS.map((drip) => (
             <span

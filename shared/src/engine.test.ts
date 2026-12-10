@@ -39,9 +39,9 @@ function readyAll(state: GameState): GameState {
 // p1(방장)부터 순서대로 주어진 직업을 가진 채 첫날 밤에 들어선 게임을 만든다.
 // 마피아가 여러 명이면 번호가 빠른 사람이 대표다.
 function nightGame(roles: Role[], settings: Partial<Settings> = {}): GameState {
-  let state = createGame("TEST", { id: "p1", name: "플레이어1" });
+  let state = createGame("TEST", { id: "p1", name: "플레이1" });
   for (let index = 1; index < roles.length; index++) {
-    state = addPlayer(state, { id: `p${index + 1}`, name: `플레이어${index + 1}` });
+    state = addPlayer(state, { id: `p${index + 1}`, name: `플레이${index + 1}` });
   }
   state = updateSettings(state, "p1", settings);
   state = startGame(readyAll(state), "p1", rng);
@@ -133,7 +133,8 @@ describe("대기실", () => {
   it("같은 닉네임과 너무 긴 닉네임은 받지 않는다", () => {
     const state = createGame("TEST", { id: "p1", name: "유진" });
     expect(() => addPlayer(state, { id: "p2", name: " 유진 " })).toThrow("같은 닉네임");
-    expect(() => addPlayer(state, { id: "p2", name: "아홉글자닉네임이다" })).toThrow("8글자");
+    expect(() => addPlayer(state, { id: "p2", name: "여섯글자닉네" })).toThrow("5글자");
+    expect(addPlayer(state, { id: "p2", name: "다섯글자임" }).players[1].name).toBe("다섯글자임");
     expect(() => addPlayer(state, { id: "p2", name: "   " })).toThrow(GameError);
     expect(addPlayer(state, { id: "p2", name: " 지훈 " }).players[1].name).toBe("지훈");
   });
@@ -655,10 +656,10 @@ describe("게임 기록", () => {
       roomCode: "TEST",
       winner: "citizen",
       players: [
-        { id: "0", name: "플레이어1", role: "mafia" },
-        { id: "1", name: "플레이어2", role: "doctor" },
-        { id: "2", name: "플레이어3", role: "police" },
-        { id: "3", name: "플레이어4", role: "citizen" },
+        { id: "0", name: "플레이1", role: "mafia" },
+        { id: "1", name: "플레이2", role: "doctor" },
+        { id: "2", name: "플레이3", role: "police" },
+        { id: "3", name: "플레이4", role: "citizen" },
       ],
       nights: [
         {

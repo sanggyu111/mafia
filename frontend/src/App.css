@@ -738,6 +738,24 @@
   min-height: 40px;
 }
 
+/* 받은 사람(또는 "처형"·"살려 주기")과 표 수는 쪼개지지 않게 두고, 투표한 사람 목록만 여러 줄로 내려간다 */
+.tally li > .player-name,
+.tally li > strong {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tally li > strong {
+  margin-left: auto;
+}
+
+.tally li > .tag {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
 /* 첫 화면 제목: 굵은 글꼴과 빨간 밑줄, 옆에 중절모 */
 .screen:has(.entry-form) h1 {
   font-family: var(--display);

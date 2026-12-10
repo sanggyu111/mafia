@@ -101,7 +101,7 @@ describe("로그인이 풀렸을 때", () => {
     await someone.client.auth.signInAnonymously();
     const { data } = await someone.client.auth.getSession();
     await adminClient().auth.admin.deleteUser(data.session!.user.id);
-    await someone.server.api.createRoom({ nickname: "다시 온 사람", roomCode: randomCode(), password: "1234" });
+    await someone.server.api.createRoom({ nickname: "다시온이", roomCode: randomCode(), password: "1234" });
     expect(someone.entry().session.playerId).not.toBe(data.session!.user.id);
   });
 
@@ -226,7 +226,7 @@ describe("방이 사라졌을 때와 다시 들어올 때", () => {
     const kicked = friends[0];
     await host.entry().game.kickPlayer(kicked.entry().session.playerId);
     await until(() => kicked.server.getEntry() === null);
-    await kicked.server.api.joinRoom({ nickname: "돌아온 친구", roomCode, password: "1234" });
+    await kicked.server.api.joinRoom({ nickname: "돌아온친구", roomCode, password: "1234" });
     await friends[1].entry().game.setReady(true);
     await until(() => kicked.entry().game.getView().players.some((p) => p.name === "친구2" && p.ready));
   });

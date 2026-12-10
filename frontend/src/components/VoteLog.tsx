@@ -4,13 +4,49 @@ import type { VoteLogEntry } from "@mafia/shared/types";
 import type { PlayerView } from "@mafia/shared/view";
 import { playerName } from "../screens/helpers";
 
-// 그림 한 줄의 높이와 세 칸(투표한 사람 · 화살표 · 받은 사람)의 위치
+// 그림 한 줄의 높이와 세 칸(투표한 사람 · 화살표 · 받은 사람)의 크기 (viewBox 단위)
 const ROW = 30;
-const WIDTH = 320;
-const VOTER_RIGHT = 108;
-const ARROW_FROM = 116;
-const ARROW_TO = 200;
-const TARGET_LEFT = 210;
+const EDGE = 4;
+const ARROW_GAP = 8;
+const ARROW_LENGTH = 84;
+const TARGET_GAP = 10;
+// 이름이 짧아도 이만큼은 둔다 (전에 쓰던 320 폭 그림과 같은 배치)
+const MIN_VOTER_WIDTH = 104;
+const MIN_TARGET_WIDTH = 106;
+// App.css의 .vote-diagram text, .vote-target-count 글자 크기와 같아야 한다
+const NAME_SIZE = 15;
+const COUNT_SIZE = 13;
+const COUNT_GAP = 6;
+
+// 글자 폭을 em 단위로 어림한다. 그림 밖으로 나가지 않게 실제보다 조금 넉넉히 잡는다.
+function textEm(text: string): number {
+  return [...text].reduce((sum, char) => {
+    const code = char.codePointAt(0) ?? 0;
+    if (code > 0xffff) return sum + 1.3; // 이모지
+    if (code >= 0x80) return sum + 1.05; // 한글 등
+    return sum + (/[MWmw@%]/.test(char) ? 0.95 : 0.65);
+  }, 0);
+}
+
+// 가장 긴 이름에 맞춰 세 칸의 위치와 그림 폭을 정한다. 폭이 넓어지면 그림이 카드 폭에 맞게 줄어든다.
+function layoutOf(view: PlayerView, groups: Group[]) {
+  const voterWidth = Math.max(
+    MIN_VOTER_WIDTH,
+    ...groups.flatMap((group) => group.voterIds.map((id) => textEm(playerName(view, id)) * NAME_SIZE)),
+  );
+  const targetWidth = Math.max(
+    MIN_TARGET_WIDTH,
+    ...groups.map(
+      (group) =>
+        textEm(group.label) * NAME_SIZE * 1.05 + COUNT_GAP + textEm(`${group.voterIds.length}표`) * COUNT_SIZE,
+    ),
+  );
+  const voterRight = EDGE + voterWidth;
+  const arrowFrom = voterRight + ARROW_GAP;
+  const arrowTo = arrowFrom + ARROW_LENGTH;
+  const targetLeft = arrowTo + TARGET_GAP;
+  return { voterRight, arrowFrom, arrowTo, targetLeft, width: targetLeft + targetWidth + EDGE };
+}
 
 type Group = { label: string; voterIds: string[] };
 
@@ -54,11 +90,12 @@ function VoteDiagram({ view, groups }: VoteDiagramProps) {
   const starts = groups.map((_, index) =>
     groups.slice(0, index).reduce((sum, group) => sum + group.voterIds.length, 0),
   );
+  const { voterRight, arrowFrom, arrowTo, targetLeft, width } = layoutOf(view, groups);
 
   return (
     <svg
       className="vote-diagram"
-      viewBox={`0 0 ${WIDTH} ${Math.max(total, 1) * ROW}`}
+      viewBox={`0 0 ${width} ${Math.max(total, 1) * ROW}`}
       role="img"
       aria-label={groups
         .map((group) => `${group.label} ${group.voterIds.length}표`)
@@ -76,21 +113,21 @@ function VoteDiagram({ view, groups }: VoteDiagramProps) {
           <g key={group.label}>
             {group.voterIds.map((voterId, index) => {
               const y = (start + index + 0.5) * ROW;
-              const bend = (ARROW_FROM + ARROW_TO) / 2;
+              const bend = (arrowFrom + arrowTo) / 2;
               return (
                 <g key={voterId}>
-                  <text className="vote-voter" x={VOTER_RIGHT} y={y}>
+                  <text className="vote-voter" x={voterRight} y={y}>
                     {playerName(view, voterId)}
                   </text>
                   <path
                     className="vote-arrow"
-                    d={`M${ARROW_FROM} ${y}C${bend} ${y} ${bend} ${targetY} ${ARROW_TO} ${targetY}`}
+                    d={`M${arrowFrom} ${y}C${bend} ${y} ${bend} ${targetY} ${arrowTo} ${targetY}`}
                     markerEnd={`url(#${arrowId})`}
                   />
                 </g>
               );
             })}
-            <text className="vote-target" x={TARGET_LEFT} y={targetY}>
+            <text className="vote-target" x={targetLeft} y={targetY}>
               {group.label}
               <tspan className="vote-target-count" dx="6">
                 {group.voterIds.length}표

@@ -52,7 +52,7 @@ function Flames() {
 // 글자마다 조금씩 늦게 타도록 한 글자씩 나눈다
 function BurningName({ name }: { name: string }) {
   return (
-    <span className="plate-name burning-name">
+    <span className="plate-name burning-name" style={{ "--chars": [...name].length } as CSSProperties}>
       {[...name].map((char, index) => (
         <span key={index} className="char" style={{ "--i": index } as CSSProperties}>
           {char}
@@ -109,7 +109,9 @@ function ExecutionOutcome({ view }: ExecutionOutcomeProps) {
       <div className="stage" data-kind="fizzle" role="img" aria-label={`${target.name}이(가) 살아남았습니다`}>
         <Rain />
         <div className="plate">
-          <span className="plate-name">{target.name}</span>
+          <span className="plate-name" style={{ "--chars": [...target.name].length } as CSSProperties}>
+            {target.name}
+          </span>
           <Flames />
           <span className="smoke" aria-hidden="true" />
         </div>

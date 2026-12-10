@@ -2,7 +2,8 @@
 
 export const ROOM_CODE_LENGTH = 4;
 export const PASSWORD_LENGTH = 4;
-export const NICKNAME_MAX_LENGTH = 8;
+// 결과 연출의 이름판·투표 기록 그림에 들어가도록 짧게 둔다
+export const NICKNAME_MAX_LENGTH = 5;
 
 export const DEFAULT_ROOM_CODE = "ABCD";
 export const DEFAULT_PASSWORD = "1234";
