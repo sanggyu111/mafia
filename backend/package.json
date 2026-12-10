@@ -11,7 +11,7 @@
     "serve": "npm run sync:shared && supabase functions serve",
     "test:backend": "npm run sync:shared && npm run reload:functions && vitest run --config vitest.config.ts",
     "link": "supabase link",
-    "deploy": "npm run sync:shared && supabase db push && supabase functions deploy game",
+    "deploy": "npm run sync:shared && supabase db push --remote && supabase functions deploy game",
     "env:local": "node scripts/write-local-env.mjs",
     "reload:functions": "docker restart supabase_edge_runtime_mafia-game && node -e \"setTimeout(() => {}, 3000)\""
   },
