@@ -12,6 +12,9 @@ import { useTwoTap } from "../hooks/useTwoTap";
 import { playerName } from "./helpers";
 import type { GameScreenProps } from "./types";
 
+// 선택 마감보다 이만큼 먼저 버튼을 잠근다. 누른 것이 서버에 닿는 데 걸리는 시간을 넉넉히 잡은 값이다.
+const LOCK_EARLY_MS = 500;
+
 // 직업과 상관없이 모두에게 같은 글이 보여야 화면만 보고 직업을 알 수 없다
 // 버튼 위치가 흔들리지 않게 어느 단계든 한 줄에 들어가는 짧은 글만 쓴다.
 const STEP_TEXT: Record<NightStep, { label: string; title: string; subtitle: string }> = {
@@ -65,7 +68,8 @@ function NightScreen({ view, api }: GameScreenProps) {
 
   // 선택 단계의 마감 시각. 지나면 서버는 다음 단계로 넘어가므로, 그 뒤에 누르면 거절 알림("아직 누를 수 없어요")만 뜬다.
   // 서버가 넘어갔다는 소식이 오기 전 그 짧은 틈에도 버튼을 잠근다.
-  const deadline = step && isPickStep(step) ? view.phaseEndsAt : null;
+  // 마감 직전에 누른 것도 서버에 닿기 전에 마감이 지나면 거절되므로, LOCK_EARLY_MS만큼 먼저 잠근다.
+  const deadline = step && isPickStep(step) && view.phaseEndsAt !== null ? view.phaseEndsAt - LOCK_EARLY_MS : null;
   const [expiredAt, setExpiredAt] = useState<number | null>(null);
   useEffect(() => {
     if (deadline === null) return;

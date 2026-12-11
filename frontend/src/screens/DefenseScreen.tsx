@@ -1,3 +1,4 @@
+import AdvanceButton from "../components/AdvanceButton";
 import Countdown from "../components/Countdown";
 import Screen from "../components/Screen";
 import Tally from "../components/Tally";
@@ -18,9 +19,9 @@ function DefenseScreen({ view, api }: GameScreenProps) {
       pinned={<Countdown endsAt={view.phaseEndsAt} />}
       actions={
         view.me.isHost ? (
-          <button type="button" className="btn" onClick={() => api.advancePhase()}>
+          <AdvanceButton api={api}>
             {view.settings.judgmentVote ? "찬반 투표 시작" : "변론 끝 · 처형하기"}
-          </button>
+          </AdvanceButton>
         ) : (
           <p className="hint">방장이 변론을 끝내기를 기다리는 중…</p>
         )

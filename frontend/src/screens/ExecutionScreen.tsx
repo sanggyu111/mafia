@@ -1,3 +1,4 @@
+import AdvanceButton from "../components/AdvanceButton";
 import ExecutionOutcome from "../components/ExecutionOutcome";
 import Screen from "../components/Screen";
 import Tally from "../components/Tally";
@@ -24,9 +25,9 @@ function ExecutionScreen({ view, api }: GameScreenProps) {
       subtitle={text.subtitle}
       actions={
         view.me.isHost ? (
-          <button type="button" className="btn" onClick={() => api.advancePhase()}>
+          <AdvanceButton api={api}>
             밤으로 넘어가기
-          </button>
+          </AdvanceButton>
         ) : (
           <p className="hint">방장이 밤으로 넘기기를 기다리는 중…</p>
         )

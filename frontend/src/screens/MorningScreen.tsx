@@ -1,3 +1,4 @@
+import AdvanceButton from "../components/AdvanceButton";
 import NightOutcome from "../components/NightOutcome";
 import NightLog from "../components/NightLog";
 import PlayerList from "../components/PlayerList";
@@ -23,9 +24,9 @@ function MorningScreen({ view, api }: GameScreenProps) {
       }
       actions={
         view.me.isHost ? (
-          <button type="button" className="btn" onClick={() => api.advancePhase()}>
+          <AdvanceButton api={api}>
             토론 시작
-          </button>
+          </AdvanceButton>
         ) : (
           <p className="hint">방장이 토론을 시작하기를 기다리는 중…</p>
         )

@@ -1,3 +1,4 @@
+import AdvanceButton from "../components/AdvanceButton";
 import Countdown from "../components/Countdown";
 import NightLog from "../components/NightLog";
 import PlayerList from "../components/PlayerList";
@@ -14,9 +15,9 @@ function DiscussionScreen({ view, api }: GameScreenProps) {
       pinned={<Countdown endsAt={view.phaseEndsAt} />}
       actions={
         view.me.isHost ? (
-          <button type="button" className="btn" onClick={() => api.advancePhase()}>
+          <AdvanceButton api={api}>
             투표 시작
-          </button>
+          </AdvanceButton>
         ) : (
           <p className="hint">방장이 투표를 시작하기를 기다리는 중…</p>
         )

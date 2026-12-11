@@ -20,6 +20,13 @@ const READ_MS = 3000;
 // 화면이 어두워진 뒤 승리 알림이 뜨기까지의 시간
 const BLACKOUT_MS = 1500;
 
+// 게임이 끝나면 모든 직업이 공개되지만, 마지막 결과는 게임 중과 같은 규칙으로 보여 준다.
+// "죽은 사람 직업 공개"가 꺼져 있으면 그 화면에서는 직업을 가린다 (직업은 결과 화면에서 다 같이 공개된다).
+function duringGameView(view: PlayerView): PlayerView {
+  if (view.settings.revealRoleOnDeath) return view;
+  return { ...view, players: view.players.map((player) => ({ ...player, role: null })) };
+}
+
 // 처형으로 끝났으면 처형 결과, 밤에 끝났으면 죽은 사람. 처형 결과는 밤이 시작될 때 지워지므로 남아 있으면 낮에 끝난 것이다.
 function lastEvent(view: PlayerView) {
   const execution = describeExecution(view);
@@ -46,7 +53,8 @@ function lastEvent(view: PlayerView) {
 
 function GameOverScreen({ view, api }: GameScreenProps) {
   const [recordOpen, setRecordOpen] = useState(false);
-  const event = lastEvent(view);
+  const eventView = duringGameView(view);
+  const event = lastEvent(eventView);
   const [stage, setStage] = useState<Stage>(event ? "event" : "blackout");
   const eventMs = (event?.revealMs ?? 0) + READ_MS;
 
@@ -66,7 +74,7 @@ function GameOverScreen({ view, api }: GameScreenProps) {
       <>
         {event && (
           <Screen revealAfterMs={event.revealMs} eyebrow={event.eyebrow} title={event.title} subtitle={event.subtitle}>
-            {event.kind === "night" ? <NightOutcome view={view} /> : <ExecutionOutcome view={view} />}
+            {event.kind === "night" ? <NightOutcome view={eventView} /> : <ExecutionOutcome view={eventView} />}
           </Screen>
         )}
         {stage !== "event" && (
