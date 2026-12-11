@@ -236,7 +236,7 @@ describe("대기실", () => {
 });
 
 describe("밤의 진행", () => {
-  it("생각 시간이 지나면 30초 선택으로 넘어가고, 모두 누르면 3초 뒤에 다음 단계로 넘어간다", () => {
+  it("생각 시간이 지나면 30초 선택으로 넘어가고, 모두 누르면 3초(+여유 0.5초) 뒤에 다음 단계로 넘어간다", () => {
     let state = nightGame(SIX, { nightThinkSeconds: 4 });
     expect(state.night?.step).toBe("think1");
     // 달이 날아오는 연출 2.5초 뒤에 생각 4초가 시작된다
@@ -257,18 +257,21 @@ describe("밤의 진행", () => {
     expect(state.phaseEndsAt).toBe(NOW + 12_000);
     state = submitNightAction(state, "p6", "p2", NOW + 10_000);
     expect(state.phaseEndsAt).toBe(NOW + 12_000);
-    expect(tickNight(state, NOW + 11_999, rng)).toBe(state);
-    state = tickNight(state, NOW + 12_000, rng);
+    // 보이는 마감(12초)이 지나도 0.5초는 더 받아 준다
+    expect(tickNight(state, NOW + 12_499, rng)).toBe(state);
+    state = tickNight(state, NOW + 12_500, rng);
     expect(state.night?.step).toBe("think2");
     expect(state.night?.firstPicks.p6).toBe("p2");
-    expect(state.phaseEndsAt).toBe(NOW + 16_000);
+    // 생각 시간은 실제로 넘어간 시각부터 잰다
+    expect(state.phaseEndsAt).toBe(NOW + 16_500);
 
-    state = tickNight(state, NOW + 16_000, rng);
+    state = tickNight(state, NOW + 16_500, rng);
     expect(state.night?.step).toBe("pick2");
     state = tap(state, { p1: "p5", p2: "p5", p3: "p3", p4: "p1", p5: "p2" });
     state = submitNightAction(state, "p6", "p1", NOW + 20_000);
     expect(state.night?.step).toBe("pick2");
-    state = tickNight(state, NOW + 23_000, rng);
+    expect(tickNight(state, NOW + 23_499, rng).phase).toBe("night");
+    state = tickNight(state, NOW + 23_500, rng);
     expect(state.phase).toBe("morning");
     expect(state.lastNight?.killedId).toBe("p5");
   });
@@ -282,17 +285,26 @@ describe("밤의 진행", () => {
   it("30초 안에 다 누르지 않아도 시간이 되면 넘어간다", () => {
     let state = tickNight(nightGame(SIX), NOW + 7_500, rng);
     state = tap(state, { p1: "p5" });
-    expect(tickNight(state, NOW + 37_499, rng)).toBe(state);
-    state = tickNight(state, NOW + 37_500, rng);
+    expect(tickNight(state, NOW + 37_999, rng)).toBe(state);
+    state = tickNight(state, NOW + 38_000, rng);
     expect(state.night?.step).toBe("think2");
     expect(state.night?.firstPicks.p1).toBe("p5");
+  });
+
+  it("보이는 마감 직후 0.5초 안에 닿은 선택은 받아 준다", () => {
+    let state = tickNight(nightGame(SIX), NOW + 7_500, rng);
+    // 30초 마감(37.5초)이 지난 뒤 0.3초에 닿은 선택
+    state = submitNightAction(state, "p1", "p6", NOW + 37_800);
+    state = tickNight(state, NOW + 38_000, rng);
+    expect(state.night?.step).toBe("think2");
+    expect(state.night?.firstPicks.p1).toBe("p6");
   });
 
   it("골라 두기만 하고 시간이 끝나면 골라 둔 사람으로 정해진다", () => {
     let state = tickNight(nightGame(SIX), NOW + 7_500, rng);
     state = armNightAction(state, "p1", "p6");
     expect(toPlayerView(state, "p1").night.myArmedId).toBe("p6");
-    state = tickNight(state, NOW + 37_500, rng);
+    state = tickNight(state, NOW + 38_000, rng);
     expect(state.night?.firstPicks.p1).toBe("p6");
     expect(state.night?.firstPicks.p2).toBe("p3");
     expect(state.night?.armed).toEqual({});

@@ -164,12 +164,13 @@ export function createMockRoom(options: MockRoomOptions = {}) {
   function scheduleNight() {
     clearTimeout(nightTimer);
     const { state } = snapshot;
-    if (state.phase !== "night" || state.phaseEndsAt === null) return;
+    const dueAt = engine.nightStepDueAt(state.phase, state.night?.step ?? null, state.phaseEndsAt);
+    if (dueAt === null) return;
     nightTimer = setTimeout(() => {
       const next = engine.tickNight(snapshot.state, now(), rng);
       if (next === snapshot.state) scheduleNight();
       else commit(next);
-    }, Math.max(0, state.phaseEndsAt - now()));
+    }, Math.max(0, dueAt - now()));
   }
 
   function subscribe(listener: () => void) {

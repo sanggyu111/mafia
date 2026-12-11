@@ -157,17 +157,19 @@ describe("목업 방", () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(api.getView().night.step).toBe("pick1");
     await api.submitNightAction(api.getView().night.targetIds[0]);
-    // 모두 눌렀으면 3초 뒤에 넘어간다
+    // 모두 눌렀으면 보이는 마감은 3초 뒤, 실제로는 여유 0.5초를 더 받아 준 뒤에 넘어간다
     expect(api.getView().night.step).toBe("pick1");
     expect(api.getView().phaseEndsAt).toBe(Date.now() + 3000);
     await vi.advanceTimersByTimeAsync(3000);
+    expect(api.getView().night.step).toBe("pick1");
+    await vi.advanceTimersByTimeAsync(500);
     expect(api.getView().night.step).toBe("think2");
     expect(api.getView().night.whiteLightId).not.toBeNull();
 
     await vi.advanceTimersByTimeAsync(6000);
     expect(api.getView().night.step).toBe("pick2");
-    // 이번에는 누르지 않는다. 30초가 지나면 1차 선택 그대로 정해지고 밤이 끝난다.
-    await vi.advanceTimersByTimeAsync(30_000);
+    // 이번에는 누르지 않는다. 30초(+여유 0.5초)가 지나면 1차 선택 그대로 정해지고 밤이 끝난다.
+    await vi.advanceTimersByTimeAsync(30_500);
     expect(api.getView().phase).not.toBe("night");
     room.dispose();
   });

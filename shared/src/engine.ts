@@ -12,7 +12,7 @@ import {
   shuffle,
 } from "./rules.ts";
 import { nicknameProblem } from "./room.ts";
-import type { ExecutionResult, GameState, NightState, Player, Rng, Settings } from "./types.ts";
+import type { ExecutionResult, GameState, NightState, NightStep, Phase, Player, Rng, Settings } from "./types.ts";
 
 // 규칙에 어긋난 요청일 때 던진다. message는 화면에 그대로 보여 준다.
 export class GameError extends Error {}
@@ -35,6 +35,9 @@ export const NIGHT_INTRO_MS = 2500;
 export const NIGHT_PICK_MS = 30_000;
 // 밤 선택 단계에서 모두 누른 뒤 다음 단계로 넘어가기까지 기다리는 시간. 그동안은 다시 눌러 바꿀 수 있다.
 export const NIGHT_PICK_GRACE_MS = 3000;
+// 밤 선택 단계는 화면에 보이는 마감(phaseEndsAt)이 지나도 이만큼 더 받아 준 뒤에 넘어간다.
+// 마감 직전에 누른 것이 서버에 늦게 닿아도 거절되지 않게 하는 여유다. 화면은 보이는 마감에 버튼을 잠근다.
+export const NIGHT_PICK_LATE_MS = 500;
 
 type NewPlayer = { id: string; name: string };
 
@@ -437,12 +440,18 @@ function nextNightStep(state: GameState, now: number, rng: Rng): GameState {
 }
 
 // 정해진 시각(생각 시간 끝, 또는 모두 누른 뒤 3초)이 지났으면 다음 단계로 넘긴다. 아직이면 그대로 돌려준다.
+// 밤이 실제로 다음 단계로 넘어가는 시각. 선택 단계는 보이는 마감에 NIGHT_PICK_LATE_MS를 더한다.
+// 화면(시간 확인 요청)과 목업도 이 시각에 맞춰 넘긴다.
+export function nightStepDueAt(phase: Phase, step: NightStep | null, phaseEndsAt: number | null): number | null {
+  if (phase !== "night" || phaseEndsAt === null || step === null) return null;
+  return phaseEndsAt + (isPickStep(step) ? NIGHT_PICK_LATE_MS : 0);
+}
+
 export function tickNight(state: GameState, now: number, rng: Rng): GameState {
-  if (state.phase !== "night" || state.phaseEndsAt === null || now < state.phaseEndsAt) {
-    return state;
-  }
+  const due = nightStepDueAt(state.phase, state.night?.step ?? null, state.phaseEndsAt);
+  if (due === null || now < due) return state;
   // 늦게 확인해도 정해진 시각을 기준으로 넘긴다
-  return nextNightStep(state, state.phaseEndsAt, rng);
+  return nextNightStep(state, due, rng);
 }
 
 // 기다리지 않고 바로 다음 단계로 넘긴다. 목업 조작과 테스트에서만 쓴다.

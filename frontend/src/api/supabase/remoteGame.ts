@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GameAction } from "@mafia/shared/actions";
+import { nightStepDueAt } from "@mafia/shared/engine";
 import type { PlayerView } from "@mafia/shared/view";
 import { gameApiFrom } from "../actionApi";
 import type { GameApi } from "../gameApi";
@@ -85,7 +86,8 @@ export function createRemoteGame(options: RemoteGameOptions): RemoteGame {
   function scheduleTick(retry = 0) {
     clearTimeout(tickTimer);
     tickPending = false;
-    const endsAt = view.phase === "night" ? view.phaseEndsAt : null;
+    // 선택 단계는 보이는 마감보다 조금 늦게 넘어가므로(NIGHT_PICK_LATE_MS) 그 시각에 맞춰 보낸다
+    const endsAt = nightStepDueAt(view.phase, view.night.step, view.phaseEndsAt);
     if (endsAt === null || retry > TICK_RETRY_LIMIT) return;
     tickPending = true;
     const wait =
