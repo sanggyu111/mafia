@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import HoldToReveal from "../components/HoldToReveal";
 import HostSkip from "../components/HostSkip";
 import { NightCount, NightSeconds, NightSteps } from "../components/NightTimer";
@@ -62,8 +63,20 @@ function NightScreen({ view, api }: GameScreenProps) {
     send({ step, id: playerId }, () => api.submitNightAction(playerId));
   };
 
+  // 선택 단계의 마감 시각. 지나면 서버는 다음 단계로 넘어가므로, 그 뒤에 누르면 거절 알림("아직 누를 수 없어요")만 뜬다.
+  // 서버가 넘어갔다는 소식이 오기 전 그 짧은 틈에도 버튼을 잠근다.
+  const deadline = step && isPickStep(step) ? view.phaseEndsAt : null;
+  const [expiredAt, setExpiredAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (deadline === null) return;
+    const timer = setTimeout(() => setExpiredAt(deadline), Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  const expired = deadline !== null && expiredAt === deadline;
+
   const shownArmedId = armedId ?? (confirmedId ? null : night.myArmedId);
   const tapPlayer = (playerId: string) => {
+    if (deadline !== null && Date.now() >= deadline) return;
     if (step && armedId !== playerId && night.targetIds.includes(playerId)) {
       void api.armNightAction(playerId);
     }
@@ -115,7 +128,7 @@ function NightScreen({ view, api }: GameScreenProps) {
     );
   }
 
-  const locked = !isPickStep(step);
+  const locked = !isPickStep(step) || expired;
   const secondRound = step === "think2" || step === "pick2";
   const [guideHead, guideDetail] = nightGuide(view, me.role);
 
