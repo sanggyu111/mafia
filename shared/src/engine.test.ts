@@ -808,18 +808,34 @@ describe("내 밤 기록", () => {
   it("모두 같은 모양으로 쌓이고, ●의 뜻은 직업마다 다르다", () => {
     const state = playNight(nightGame(SIX), { ...picks, p3: "p3" });
     expect(state.lastNight?.killedId).toBe("p5");
-    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: true }]);
-    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p3", marked: false }]);
-    expect(logOf(state, "p4")).toEqual([{ day: 1, pickId: "p1", marked: true }]);
-    expect(logOf(state, "p5")).toEqual([{ day: 1, pickId: "p6", marked: false }]);
-    expect(logOf(state, "p6")).toEqual([{ day: 1, pickId: "p1", marked: false }]);
+    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: true, targetId: "p5" }]);
+    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p3", marked: false, targetId: null }]);
+    expect(logOf(state, "p4")).toEqual([{ day: 1, pickId: "p1", marked: true, targetId: null }]);
+    expect(logOf(state, "p5")).toEqual([{ day: 1, pickId: "p6", marked: false, targetId: null }]);
+    expect(logOf(state, "p6")).toEqual([{ day: 1, pickId: "p1", marked: false, targetId: null }]);
   });
 
   it("의사가 막으면 의사는 ●, 마피아는 ○가 된다", () => {
     const state = playNight(nightGame(SIX), { ...picks, p3: "p5" });
     expect(state.lastNight?.saved).toBe(true);
-    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p5", marked: true }]);
-    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: false }]);
+    expect(logOf(state, "p3")).toEqual([{ day: 1, pickId: "p5", marked: true, targetId: null }]);
+    expect(logOf(state, "p1")).toEqual([{ day: 1, pickId: "p5", marked: false, targetId: "p5" }]);
+  });
+
+  it("동료 마피아는 내 선택이 아니라 대표가 정한 목표와 그 결과를 받는다", () => {
+    // 대표 p1은 p5, 동료 p2는 p6을 골랐다. 목표는 대표의 선택(p5)이다.
+    const state = playNight(nightGame(SIX), { ...picks, p2: "p6", p3: "p3" });
+    expect(state.lastNight?.killedId).toBe("p5");
+    expect(logOf(state, "p2")).toEqual([{ day: 1, pickId: "p6", marked: true, targetId: "p5" }]);
+  });
+
+  it("지난밤 요약(누가 죽었는지·의사가 막았는지)은 누구에게나 같다", () => {
+    const killed = playNight(nightGame(SIX), { ...picks, p3: "p3" });
+    const saved = playNight(nightGame(SIX), { ...picks, p3: "p5" });
+    for (const id of ["p1", "p3", "p5"]) {
+      expect(toPlayerView(killed, id).nightResults).toEqual([{ day: 1, killedId: "p5", saved: false }]);
+      expect(toPlayerView(saved, id).nightResults).toEqual([{ day: 1, killedId: null, saved: true }]);
+    }
   });
 
   it("밤이 지날 때마다 한 줄씩 늘어난다", () => {
@@ -828,8 +844,8 @@ describe("내 밤 기록", () => {
     state = castJudgments(advance(state, "p1", NOW, rng), { p1: true, p2: true, p3: true, p4: true, p5: true });
     state = playNight(advance(state, "p1", NOW, rng), { p1: "p4", p2: "p4", p3: "p3", p4: "p2", p5: "p1" });
     expect(logOf(state, "p4")).toEqual([
-      { day: 1, pickId: "p1", marked: true },
-      { day: 2, pickId: "p2", marked: true },
+      { day: 1, pickId: "p1", marked: true, targetId: null },
+      { day: 2, pickId: "p2", marked: true, targetId: null },
     ]);
   });
 });

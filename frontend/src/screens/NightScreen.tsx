@@ -26,12 +26,12 @@ function nightGuide(view: PlayerView, role: Role): [string, string] {
   const head = `${ROLE_LABEL[role]} · ${NIGHT_PROMPT[role]}`;
   switch (role) {
     case "mafia": {
-      const hasTeammate = view.players.some(
-        (player) => player.alive && view.teammateIds.includes(player.id),
-      );
-      if (!hasTeammate) return [head, "2차 선택이 최종 목표예요"];
+      const teammates = view.players.filter((player) => player.alive && view.teammateIds.includes(player.id));
+      if (teammates.length === 0) return [head, "2차 선택이 최종 목표예요"];
+      // 대표도 동료가 누구인지 알 수 있게 이름을 적는다 (동료는 대표 이름을 본다).
+      // 한 줄이 넘치면 대표만 카드 높이가 달라지므로, 이름은 둘째 줄에 짧게 넣는다.
       return view.leaderId === view.me.id
-        ? [`${head} · 내가 대표`, "하얀불은 동료의 선택 · 내 2차 선택이 목표"]
+        ? [`${head} · 내가 대표`, `동료 ${teammates.map((player) => player.name).join(", ")} · 하얀불은 동료 선택`]
         : [
             `${head} · 대표는 ${playerName(view, view.leaderId)}`,
             "하얀불은 대표의 선택 · 목표는 대표가 결정",

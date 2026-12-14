@@ -64,9 +64,12 @@ export type PlayerView = {
   };
   // 경찰 본인에게만 채워진다
   investigations: { day: number; targetId: string; isMafia: boolean }[];
-  // 내가 밤마다 누른 사람과 그 결과. 모든 직업이 같은 모양이라 옆에서 봐도 직업을 알 수 없다.
-  // marked의 뜻은 직업마다 다르다: 마피아·시민은 그 사람이 죽음, 의사는 공격을 막아 냄, 경찰은 마피아 맞음.
-  nightLog: { day: number; pickId: string; marked: boolean }[];
+  // 밤마다 무슨 일이 있었는지 (누가 죽었는지, 의사가 막았는지). 아침에 모두에게 알려지는 것이라 누구에게나 같다.
+  nightResults: { day: number; killedId: string | null; saved: boolean }[];
+  // 내가 밤마다 누른 사람과 그 결과. 화면에서는 누르고 있을 때만 보여 옆에서 봐도 직업을 알 수 없다.
+  // marked의 뜻은 직업마다 다르다: 마피아는 우리 목표가 죽음, 의사는 공격을 막아 냄, 경찰은 마피아 맞음, 시민은 누른 사람이 죽음.
+  // targetId는 마피아에게만 채워진다: 대표가 정한 실제 목표 (내 선택과 다를 수 있다).
+  nightLog: { day: number; pickId: string; marked: boolean; targetId: string | null }[];
   // 투표 내역 공개 설정일 때만 채워진다
   voteLog: VoteLogEntry[] | null;
   lastNight: {
@@ -118,13 +121,17 @@ function myNightLog(state: GameState, viewer: Player): PlayerView["nightLog"] {
   return state.nightHistory.flatMap((night) => {
     const pickId = night.picks[viewer.id];
     if (!pickId) return [];
+    const isMafia = viewer.role === "mafia";
+    // 마피아의 결과는 내 선택이 아니라 대표가 정한 실제 목표로 본다
     const marked =
       viewer.role === "police"
         ? state.players.some((player) => player.id === pickId && player.role === "mafia")
         : viewer.role === "doctor"
           ? night.saved && night.targetId === pickId
-          : night.killedId === pickId;
-    return [{ day: night.day, pickId, marked }];
+          : isMafia
+            ? night.killedId !== null && night.killedId === night.targetId
+            : night.killedId === pickId;
+    return [{ day: night.day, pickId, marked, targetId: isMafia ? night.targetId : null }];
   });
 }
 
@@ -184,6 +191,11 @@ export function toPlayerView(state: GameState, viewerId: string): PlayerView {
     investigations: state.investigations
       .filter((record) => record.policeId === viewerId)
       .map((record) => ({ day: record.day, targetId: record.targetId, isMafia: record.isMafia })),
+    nightResults: state.nightHistory.map((record) => ({
+      day: record.day,
+      killedId: record.killedId,
+      saved: record.saved,
+    })),
     nightLog: myNightLog(state, viewer),
     voteLog: openVote ? state.voteLog : null,
     lastNight: lastNight && {

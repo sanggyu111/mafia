@@ -1136,7 +1136,7 @@
   }
 }
 
-/* 내 밤 기록: 모든 직업이 같은 모양의 줄 */
+/* 밤 기록: 밤마다 모두에게 같은 요약 줄 (내 행동은 아래 누르고 있는 카드 안에만) */
 .night-log ol {
   margin: 0 0 8px;
   padding: 0;
@@ -1167,6 +1167,10 @@
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.night-log-name[data-dead='true'] {
+  color: var(--danger);
 }
 
 /* 투표 기록: 날짜별로 접고 펼친다 */
