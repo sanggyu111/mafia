@@ -3,7 +3,6 @@ import HoldToReveal from "../components/HoldToReveal";
 import HostSkip from "../components/HostSkip";
 import { NightCount, NightSeconds, NightSteps } from "../components/NightTimer";
 import Screen from "../components/Screen";
-import { NIGHT_PROMPT, ROLE_LABEL } from "../labels";
 import { isPickStep } from "@mafia/shared/rules";
 import type { NightStep, Role } from "@mafia/shared/types";
 import type { PlayerView } from "@mafia/shared/view";
@@ -22,27 +21,26 @@ const STEP_TEXT: Record<NightStep, { label: string; title: string; subtitle: str
 };
 
 // 누르고 있을 때만 보이는 내 직업 안내. 항상 두 줄이어야 화면이 흔들리지 않는다.
+// 단어만 늘어놓으면 뜻을 알기 어려워 짧은 문장으로 쓴다. 한 줄이 폰 폭을 넘지 않게 짧게 유지한다.
 function nightGuide(view: PlayerView, role: Role): [string, string] {
-  const head = `${ROLE_LABEL[role]} · ${NIGHT_PROMPT[role]}`;
   switch (role) {
     case "mafia": {
       const teammates = view.players.filter((player) => player.alive && view.teammateIds.includes(player.id));
-      if (teammates.length === 0) return [head, "2차 선택이 최종 목표예요"];
+      if (teammates.length === 0) return ["마피아예요. 죽일 사람을 고르세요.", "2차에 고른 사람이 최종 목표예요."];
       // 대표도 동료가 누구인지 알 수 있게 이름을 적는다 (동료는 대표 이름을 본다).
-      // 한 줄이 넘치면 대표만 카드 높이가 달라지므로, 이름은 둘째 줄에 짧게 넣는다.
       return view.leaderId === view.me.id
-        ? [`${head} · 내가 대표`, `동료 ${teammates.map((player) => player.name).join(", ")} · 하얀불은 동료 선택`]
-        : [
-            `${head} · 대표는 ${playerName(view, view.leaderId)}`,
-            "하얀불은 대표의 선택 · 목표는 대표가 결정",
-          ];
+        ? [
+            "마피아 대표예요. 목표는 내가 정해요.",
+            `하얀불은 동료 ${teammates.map((player) => player.name).join(", ")}의 선택이에요.`,
+          ]
+        : ["마피아예요. 목표는 대표가 정해요.", `대표 ${playerName(view, view.leaderId)}의 선택은 하얀불로 보여요.`];
     }
     case "doctor":
-      return [head, "2차 선택이 최종이에요"];
+      return ["의사예요. 지킬 사람을 고르세요.", "2차에 고른 사람을 지켜요."];
     case "police":
-      return [head, "2차 선택이 최종 · 결과는 아침에"];
+      return ["경찰이에요. 조사할 사람을 고르세요.", "2차에 고른 사람의 결과가 아침에 나와요."];
     case "citizen":
-      return [head, "효과는 없어요 · 하얀불도 뜻이 없어요"];
+      return ["시민이에요. 아무나 한 명 누르세요.", "효과는 없고, 하얀불도 뜻이 없어요."];
   }
 }
 

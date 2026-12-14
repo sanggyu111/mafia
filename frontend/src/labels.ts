@@ -14,13 +14,6 @@ export const ROLE_GUIDE: Record<Role, string> = {
   citizen: "낮 토론과 투표로 마피아를 찾아내세요. 밤에는 들키지 않게 아무나 누릅니다.",
 };
 
-export const NIGHT_PROMPT: Record<Role, string> = {
-  mafia: "죽일 사람",
-  doctor: "지킬 사람",
-  police: "조사할 사람",
-  citizen: "아무나 한 명",
-};
-
 export const TEAM_LABEL: Record<Team, string> = {
   mafia: "마피아",
   citizen: "시민",
