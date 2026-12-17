@@ -22,7 +22,7 @@ function RoleRevealScreen({ view, api }: GameScreenProps) {
     <Screen
       eyebrow="직업 확인"
       title="내 직업을 확인하세요"
-      aside={<HostSkip view={view} api={api} />}
+      headAction={<HostSkip view={view} api={api} />}
       subtitle="다른 사람이 보지 못하게 가리고 확인하세요. 카드를 누르고 있는 동안만 보여요."
       actions={
         confirmed ? (

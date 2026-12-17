@@ -6,6 +6,7 @@ type ScreenProps = {
   subtitle?: string;
   // 제목 오른쪽에 놓는 내용 (예: 남은 초)
   aside?: ReactNode;
+  headAction?: ReactNode;
   // 내용이 스크롤되어도 제목 아래에 계속 보이는 영역 (예: 타이머)
   pinned?: ReactNode;
   children?: ReactNode;
@@ -15,7 +16,17 @@ type ScreenProps = {
   revealAfterMs?: number;
 };
 
-function Screen({ eyebrow, title, subtitle, aside, pinned, children, actions, revealAfterMs }: ScreenProps) {
+function Screen({
+  eyebrow,
+  title,
+  subtitle,
+  aside,
+  headAction,
+  pinned,
+  children,
+  actions,
+  revealAfterMs,
+}: ScreenProps) {
   const reveal = revealAfterMs !== undefined;
   return (
     <main
@@ -25,7 +36,14 @@ function Screen({ eyebrow, title, subtitle, aside, pinned, children, actions, re
     >
       <header className="screen-head">
         <div className="screen-head-text">
-          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+          {headAction !== undefined ? (
+            <div className="eyebrow-row">
+              <p className="eyebrow">{eyebrow}</p>
+              {headAction}
+            </div>
+          ) : (
+            eyebrow && <p className="eyebrow">{eyebrow}</p>
+          )}
           <h1>{title}</h1>
           {subtitle && <p className="subtitle">{subtitle}</p>}
         </div>

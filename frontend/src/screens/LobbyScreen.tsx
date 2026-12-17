@@ -35,7 +35,7 @@ function LobbyScreen({ view, api, invite }: GameScreenProps) {
         eyebrow={`입장 코드 ${view.roomCode}`}
         title="친구들을 기다리는 중"
         subtitle={`${players.length}명 참가 · ${readyCount}/${guests.length}명 준비 · ${MIN_PLAYERS}~${MAX_PLAYERS}명`}
-        aside={
+        headAction={
           <div className="head-actions">
             <button type="button" className="chip-btn" onClick={() => setGuideOpen(true)}>
               설명

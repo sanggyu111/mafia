@@ -910,8 +910,33 @@
 
 .stage[data-kind='sunrise'],
 .stage[data-kind='bloodmoon'] {
+  --start: 0.5s;
   --stamp-at: 1.3s;
   height: clamp(190px, 34dvh, 320px);
+}
+
+@media (max-height: 760px) {
+  .stage[data-kind='sunrise'],
+  .stage[data-kind='bloodmoon'] {
+    height: 150px;
+  }
+
+  .stage[data-kind='sunrise'] .sky-body,
+  .stage[data-kind='bloodmoon'] .sky-body {
+    width: 96px;
+  }
+}
+
+@media (max-height: 600px) {
+  .stage[data-kind='sunrise'],
+  .stage[data-kind='bloodmoon'] {
+    height: 120px;
+  }
+
+  .stage[data-kind='sunrise'] .sky-body,
+  .stage[data-kind='bloodmoon'] .sky-body {
+    width: 80px;
+  }
 }
 
 .stage[data-kind='sunrise'] {

@@ -33,7 +33,7 @@ function VoteScreen({ view, api }: GameScreenProps) {
         eyebrow={eyebrow}
         title="투표가 진행 중입니다"
         subtitle="당신은 죽었습니다. 조용히 지켜봐 주세요."
-        aside={skip}
+        headAction={skip}
       >
         <Progress view={view} />
         <VoteLog view={view} />
@@ -46,7 +46,7 @@ function VoteScreen({ view, api }: GameScreenProps) {
       <Screen
         eyebrow={eyebrow}
         title="투표를 마쳤어요"
-        aside={skip}
+        headAction={skip}
         subtitle={myVote === ABSTAIN ? "기권했습니다." : `${playerName(view, myVote)}에게 투표했습니다.`}
       >
         <Progress view={view} />
@@ -59,7 +59,7 @@ function VoteScreen({ view, api }: GameScreenProps) {
     <Screen
       eyebrow={eyebrow}
       title={title}
-      aside={skip}
+      headAction={skip}
       subtitle={subtitle}
       actions={
         // 기권도 사람 칸과 같이 골라 두기를 한 곳에서만 해서, 둘이 동시에 "한 번 더" 상태가 되지 않게 한다

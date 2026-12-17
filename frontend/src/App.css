@@ -93,6 +93,18 @@
   min-width: 0;
 }
 
+.eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.eyebrow-row .eyebrow {
+  min-width: 0;
+}
+
 .eyebrow {
   color: var(--warn);
   font-size: 14px;
@@ -318,14 +330,13 @@
 }
 
 /* 방장만 보는 "기다리지 않고 넘기기". 한 번 누르면 빨갛게 바뀌고 한 번 더 눌러야 넘어간다. */
-.host-skip {
-  min-height: 32px;
+.chip-btn.host-skip {
   border-color: rgb(255 182 72 / 60%);
   color: var(--warn);
   white-space: nowrap;
 }
 
-.host-skip[data-armed='true'] {
+.chip-btn.host-skip[data-armed='true'] {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--primary-text);
@@ -485,7 +496,13 @@
   text-decoration: line-through;
 }
 
+.player-list .player-name .tag {
+  display: inline-block;
+  margin-left: 4px;
+}
+
 .chip-btn {
+  position: relative;
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -493,6 +510,12 @@
   background: transparent;
   color: var(--muted);
   font-size: 13px;
+}
+
+.chip-btn::before {
+  position: absolute;
+  inset: -5px 0;
+  content: '';
 }
 
 .role-chip {
@@ -687,6 +710,7 @@
 }
 
 .stepper button {
+  position: relative;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -695,6 +719,12 @@
   background: var(--surface-2);
   font-size: 22px;
   line-height: 1;
+}
+
+.stepper button::before {
+  position: absolute;
+  inset: -3px;
+  content: '';
 }
 
 .stepper output {
@@ -1458,6 +1488,14 @@
   .invite-codes dd {
     font-size: 24px;
   }
+
+  .invite {
+    gap: 8px;
+  }
+
+  .invite .btn.small {
+    min-height: 44px;
+  }
 }
 
 /* 큰 폰과 작은 태블릿: 고르는 버튼을 세 칸으로 */
@@ -1535,6 +1573,11 @@
 
   .subtitle {
     font-size: 14px;
+  }
+
+  .screen:has(.entry-form) .subtitle,
+  .screen:has(.entry-form) .fedora {
+    display: none;
   }
 
   .btn {

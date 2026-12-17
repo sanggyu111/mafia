@@ -29,7 +29,7 @@ function JudgmentScreen({ view, api }: GameScreenProps) {
         eyebrow={eyebrow}
         title="찬반 투표가 진행 중입니다"
         subtitle={subtitle}
-        aside={<HostSkip view={view} api={api} />}
+        headAction={<HostSkip view={view} api={api} />}
       >
         <Progress view={view} />
       </Screen>
@@ -40,7 +40,7 @@ function JudgmentScreen({ view, api }: GameScreenProps) {
     <Screen
       eyebrow={eyebrow}
       title={`${particle(accused, "을", "를")} 처형할까요?`}
-      aside={<HostSkip view={view} api={api} />}
+      headAction={<HostSkip view={view} api={api} />}
       subtitle="두 번 눌러 결정해요. 처형이 더 많아야 처형되고, 같으면 살아남아요."
       actions={
         // 같은 버튼을 두 번 눌러야 정해진다. 한쪽을 골라 두면 다른 쪽은 풀린다.
